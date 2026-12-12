@@ -8,17 +8,20 @@ import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
 import { KpiCard } from '@/components/dashboard/KpiCard';
 import { FlujoChart } from '@/components/dashboard/FlujoChart';
-import { fetchCuotas, fetchMovimientos } from '@/lib/data';
+import { fetchCuotas, fetchMovimientos, fetchVehiculos } from '@/lib/data';
+import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
+import { patentePorId } from '@/lib/movimientos';
 import { calcularKpis, flujoMensual } from '@/lib/finance';
-import { formatFecha, formatMoneda } from '@/lib/format';
+import { formatMoneda } from '@/lib/format';
 import { useAsync } from '@/lib/useAsync';
-import type { Cuota, Movimiento, Result } from '@/lib/types';
+import type { Cuota, Movimiento, Result, Vehiculo } from '@/lib/types';
 
-async function cargarDashboard(): Promise<Result<{ movs: Movimiento[]; cuotas: Cuota[] }>> {
-  const [movs, cuotas] = await Promise.all([fetchMovimientos(), fetchCuotas()]);
+async function cargarDashboard(): Promise<Result<{ movs: Movimiento[]; cuotas: Cuota[]; vehiculos: Vehiculo[] }>> {
+  const [movs, cuotas, vehiculos] = await Promise.all([fetchMovimientos(), fetchCuotas(), fetchVehiculos()]);
   if (movs.error !== null) return { data: null, error: movs.error };
   if (cuotas.error !== null) return { data: null, error: cuotas.error };
-  return { data: { movs: movs.data, cuotas: cuotas.data }, error: null };
+  // La flota solo aporta las patentes del listado: si falla, el dashboard sigue.
+  return { data: { movs: movs.data, cuotas: cuotas.data, vehiculos: vehiculos.error === null ? vehiculos.data : [] }, error: null };
 }
 
 export default function DashboardPage() {
@@ -28,6 +31,7 @@ export default function DashboardPage() {
 
   const kpis = useMemo(() => (data ? calcularKpis(data.movs, data.cuotas, filtro) : null), [data, filtro]);
   const flujo = useMemo(() => (data ? flujoMensual(data.movs, filtro) : []), [data, filtro]);
+  const patentes = useMemo(() => patentePorId(data?.vehiculos ?? []), [data]);
   const recientes = useMemo(
     () => (data ? data.movs.filter((m) => !filtro || m.unidad === filtro).slice(0, 8) : []),
     [data, filtro],
@@ -122,7 +126,12 @@ export default function DashboardPage() {
           </Card>
 
           <Card>
-            <h2 className="border-b border-slate-100 px-4 py-3 text-base font-semibold sm:px-5">Últimos movimientos</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+              <h2 className="text-base font-semibold">Últimos movimientos</h2>
+              <Link href="/movimientos" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+                Ver todos →
+              </Link>
+            </div>
             {recientes.length === 0 ? (
               <EmptyState
                 titulo="Todavía no hay movimientos"
@@ -131,26 +140,7 @@ export default function DashboardPage() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {recientes.map((m) => (
-                  <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-slate-900">
-                        {m.categoria}
-                        {m.descripcion ? <span className="font-normal text-slate-500"> · {m.descripcion}</span> : null}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {m.unidad} · {formatFecha(m.fecha)}
-                        {m.cuotas > 1 ? ` · ${m.cuotas} cuotas` : ''}
-                      </p>
-                    </div>
-                    <p
-                      className={`shrink-0 text-sm font-semibold tabular-nums ${
-                        m.tipo === 'INGRESO' ? 'text-emerald-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {m.tipo === 'INGRESO' ? '+' : '−'}
-                      {formatMoneda(m.monto)}
-                    </p>
-                  </li>
+                  <MovimientoItem key={m.id} m={m} patente={m.vehiculo_id ? patentes.get(m.vehiculo_id) : null} />
                 ))}
               </ul>
             )}

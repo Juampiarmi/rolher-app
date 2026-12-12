@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { CalendarCheck, ShieldCheck, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react';
 import { Badge, type Tono } from '@/components/ui';
 import { nivelService, nivelVencimiento, type NivelAlerta, type ResultadoVehiculo } from '@/lib/finance';
@@ -96,6 +97,13 @@ export function VehiculoCard({ v, resultado }: { v: Vehiculo; resultado: Resulta
           }
         />
       </div>
+
+      <Link
+        href={`/movimientos?vehiculo=${encodeURIComponent(v.id)}&periodo=TODO`}
+        className="mt-3 inline-flex h-10 items-center justify-center rounded-lg border border-slate-200/80 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+      >
+        Ver movimientos de {mostrarPatente(v.patente)}
+      </Link>
     </article>
   );
 }

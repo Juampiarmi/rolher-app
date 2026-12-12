@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, Car, LayoutDashboard, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
 import { cerrarSesion } from '@/lib/auth';
 import { RUTA_LOGIN } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/movimientos', label: 'Movimientos', icon: ListChecks },
   { href: '/carga', label: 'Carga', icon: PlusCircle },
   { href: '/cuotas', label: 'Cuotas', icon: CalendarClock },
   { href: '/flota', label: 'Flota', icon: Car },
@@ -91,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur sm:hidden"
         aria-label="Principal"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const on = activo(pathname, href);
             return (
@@ -99,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   href={href}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${
+                  className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
                     on ? 'text-slate-900' : 'text-slate-400'
                   }`}
                 >
