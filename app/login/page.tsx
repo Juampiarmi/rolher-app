@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
 import { Field } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
+import { Marca } from '@/components/Marca';
 import { iniciarSesion, validarCredenciales } from '@/lib/auth';
 import { destinoSeguro, supabaseConfigurado } from '@/lib/env';
 
@@ -38,11 +39,9 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-50 px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-900 text-lg font-bold text-white">R</span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">RolHer</h1>
-          <p className="mt-1 text-sm text-slate-500">Gestión financiera y de flota</p>
-        </div>
+        <h1 className="mb-8 flex justify-center">
+          <Marca grande />
+        </h1>
 
         <ConfigBanner />
 

@@ -7,6 +7,7 @@ import { CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusC
 import { cerrarSesion } from '@/lib/auth';
 import { RUTA_LOGIN } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
+import { Marca } from '@/components/Marca';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -47,9 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-sm font-bold text-white">R</span>
-            <span className="text-base font-semibold tracking-tight">RolHer</span>
+          <Link href="/" className="rounded-lg" aria-label="RolHer · Gestión Financiera & Flota, ir al Dashboard">
+            <Marca />
           </Link>
           <div className="flex items-center gap-2">
             <nav className="hidden gap-1 sm:flex" aria-label="Principal">

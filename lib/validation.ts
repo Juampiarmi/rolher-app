@@ -6,11 +6,12 @@ import {
   UNIDADES_INGRESO_VEHICULO,
   type CantidadCuotas,
   type MedioPago,
+  type Movimiento,
   type NuevoMovimiento,
   type NuevoVehiculo,
   type TipoMovimiento,
 } from './types';
-import { parseISODate } from './format';
+import { hoyISO, parseISODate } from './format';
 
 // ---------------------------------------------------------------------------
 // Patentes argentinas
@@ -122,6 +123,36 @@ export function validarMovimiento(f: MovimientoForm): Errores<keyof MovimientoFo
 
   if (f.descripcion.length > 280) e.descripcion = 'Máximo 280 caracteres.';
   return e;
+}
+
+export function formVacio(): MovimientoForm {
+  return {
+    unidad: '',
+    fecha: hoyISO(),
+    tipo: 'INGRESO',
+    categoria: '',
+    monto: '',
+    medio_pago: 'EFECTIVO',
+    cuotas: 1,
+    vehiculo_id: '',
+    descripcion: '',
+  };
+}
+
+/** Formulario precargado para editar un movimiento existente (monto con coma decimal). */
+export function formDesdeMovimiento(m: Movimiento): MovimientoForm {
+  const monto = Number.isInteger(m.monto) ? String(m.monto) : m.monto.toFixed(2).replace('.', ',');
+  return {
+    unidad: m.unidad,
+    fecha: m.fecha,
+    tipo: m.tipo,
+    categoria: m.categoria,
+    monto,
+    medio_pago: m.medio_pago,
+    cuotas: m.cuotas,
+    vehiculo_id: m.vehiculo_id ?? '',
+    descripcion: m.descripcion ?? '',
+  };
 }
 
 /** Convierte un formulario ya validado al payload de inserción. */

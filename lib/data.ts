@@ -34,6 +34,8 @@ function mensajeError(err: { message?: string; code?: string } | null | undefine
   if (err.code === '23514') return 'Los datos no cumplen las reglas de validación de la base.';
   if (err.code === '23503') return 'Referencia inválida (unidad o vehículo inexistente).';
   if (err.code === '42501') return 'Sin permisos para esta operación (revisá las políticas RLS).';
+  // Reglas de negocio de los triggers (ej. venta con cuotas ya cobradas): el mensaje ya es para el usuario.
+  if (err.code === 'P0001' && err.message) return err.message;
   if (err.message?.toLowerCase().includes('failed to fetch'))
     return 'Sin conexión con el servidor. Revisá tu red e intentá de nuevo.';
   return err.message || 'Error inesperado.';
@@ -52,6 +54,9 @@ function mapMovimiento(r: Row): Movimiento {
     vehiculo_id: strONull(r.vehiculo_id),
     descripcion: strONull(r.descripcion),
     created_at: str(r.created_at),
+    creado_por_email: strONull(r.creado_por_email),
+    updated_at: strONull(r.updated_at),
+    editado_por_email: strONull(r.editado_por_email),
   };
 }
 
@@ -126,6 +131,29 @@ export async function insertMovimiento(m: NuevoMovimiento): Promise<Result<Movim
   const { data, error } = await sb.from('movimientos').insert(m).select('*').single();
   if (error) return { data: null, error: mensajeError(error) };
   return { data: mapMovimiento(data as Row), error: null };
+}
+
+export async function updateMovimiento(id: string, m: NuevoMovimiento): Promise<Result<Movimiento>> {
+  if (!id) return { data: null, error: 'Movimiento inválido.' };
+  if (!(m.monto > 0)) return { data: null, error: 'El monto debe ser mayor a 0.' };
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  // Autoría, updated_at y regeneración de cuotas los resuelve la base (triggers).
+  const { data, error } = await sb.from('movimientos').update(m).eq('id', id).select('*').maybeSingle();
+  if (error) return { data: null, error: mensajeError(error) };
+  if (!data) return { data: null, error: 'El movimiento ya no existe (puede haber sido eliminado).' };
+  return { data: mapMovimiento(data as Row), error: null };
+}
+
+export async function deleteMovimiento(id: string): Promise<Result<true>> {
+  if (!id) return { data: null, error: 'Movimiento inválido.' };
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  // Las cuotas se eliminan en cascada (FK) y la base registra el borrado en `auditoria`.
+  const { error, count } = await sb.from('movimientos').delete({ count: 'exact' }).eq('id', id);
+  if (error) return { data: null, error: mensajeError(error) };
+  if (count === 0) return { data: null, error: 'No se eliminó: el movimiento ya no existe o no tenés permiso.' };
+  return { data: true, error: null };
 }
 
 // ---------------------------------------------------------------------------

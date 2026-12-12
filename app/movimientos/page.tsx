@@ -6,8 +6,9 @@ import { Card, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '@
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
 import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
+import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
 import { TipoFiltro } from '@/components/movimientos/TipoFiltro';
-import { fetchMovimientos, fetchVehiculos } from '@/lib/data';
+import { fetchCuotas, fetchMovimientos, fetchVehiculos } from '@/lib/data';
 import { entregarArchivo } from '@/lib/exportar';
 import { formatFecha, formatMoneda } from '@/lib/format';
 import {
@@ -29,17 +30,20 @@ import {
   type Periodo,
 } from '@/lib/movimientos';
 import { useAsync } from '@/lib/useAsync';
-import { MEDIO_PAGO_LABEL, type MedioPago, type Movimiento, type Result, type Vehiculo } from '@/lib/types';
+import { MEDIO_PAGO_LABEL, type Cuota, type MedioPago, type Movimiento, type Result, type Vehiculo } from '@/lib/types';
 import { mostrarPatente } from '@/lib/validation';
 
 const POR_PAGINA = 100;
 const CLAVE_STORAGE = 'rolher:filtros-movimientos';
 
-async function cargar(): Promise<Result<{ movs: Movimiento[]; vehiculos: Vehiculo[] }>> {
-  const [m, v] = await Promise.all([fetchMovimientos(), fetchVehiculos()]);
+async function cargar(): Promise<Result<{ movs: Movimiento[]; vehiculos: Vehiculo[]; cuotas: Cuota[] }>> {
+  const [m, v, c] = await Promise.all([fetchMovimientos(), fetchVehiculos(), fetchCuotas()]);
   if (m.error !== null) return { data: null, error: m.error };
-  // Sin flota igual se puede auditar: solo no se ven las patentes.
-  return { data: { movs: m.data, vehiculos: v.error === null ? v.data : [] }, error: null };
+  // Sin flota o sin cuotas igual se puede auditar: solo faltan patentes o avisos de cuotas.
+  return {
+    data: { movs: m.data, vehiculos: v.error === null ? v.data : [], cuotas: c.error === null ? c.data : [] },
+    error: null,
+  };
 }
 
 /** Filtros guardados en la pestaña + overrides por URL (?vehiculo=…&periodo=…&tipo=…&unidad=…). */
@@ -75,6 +79,8 @@ export default function MovimientosPage() {
   const [limite, setLimite] = useState(POR_PAGINA);
   const [exportando, setExportando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
+  const [confirmacion, setConfirmacion] = useState<string | null>(null);
 
   useEffect(() => {
     setF(filtrosIniciales());
@@ -107,6 +113,10 @@ export default function MovimientosPage() {
   const vehiculosOpciones = useMemo(
     () => vehiculos.filter((v) => !f.unidad || v.unidad === f.unidad || v.id === f.vehiculo),
     [vehiculos, f.unidad, f.vehiculo],
+  );
+  const cuotasSeleccionado = useMemo(
+    () => (seleccionado ? (data?.cuotas ?? []).filter((c) => c.movimiento_id === seleccionado.id) : []),
+    [seleccionado, data],
   );
   const nAvanzados = filtrosAvanzadosActivos(f);
   const activos = hayFiltrosActivos(f);
@@ -152,8 +162,16 @@ export default function MovimientosPage() {
 
   return (
     <>
-      <PageHeader title="Movimientos" subtitle="Auditá cada peso que entra y sale" />
+      <PageHeader title="Movimientos" subtitle="Tocá un movimiento para ver su detalle, editarlo o eliminarlo" />
       <ConfigBanner />
+      {confirmacion && (
+        <p role="status" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {confirmacion}
+          <button type="button" onClick={() => setConfirmacion(null)} className="shrink-0 text-emerald-700" aria-label="Cerrar aviso">
+            <X className="h-4 w-4" />
+          </button>
+        </p>
+      )}
 
       {/* Filtros principales: siempre a la vista */}
       <div className="space-y-3">
@@ -369,7 +387,12 @@ export default function MovimientosPage() {
                 <>
                   <ul className="divide-y divide-slate-100">
                     {filtrados.slice(0, limite).map((m) => (
-                      <MovimientoItem key={m.id} m={m} patente={m.vehiculo_id ? patentes.get(m.vehiculo_id) : null} />
+                      <MovimientoItem
+                        key={m.id}
+                        m={m}
+                        patente={m.vehiculo_id ? patentes.get(m.vehiculo_id) : null}
+                        onAbrir={setSeleccionado}
+                      />
                     ))}
                   </ul>
                   {filtrados.length > limite && (
@@ -385,6 +408,18 @@ export default function MovimientosPage() {
           </div>
         )}
       </div>
+
+      <MovimientoDetalle
+        movimiento={seleccionado}
+        cuotas={cuotasSeleccionado}
+        vehiculos={vehiculos}
+        onClose={() => setSeleccionado(null)}
+        onCambio={(msg) => {
+          setSeleccionado(null);
+          setConfirmacion(msg);
+          void recargar();
+        }}
+      />
     </>
   );
 }

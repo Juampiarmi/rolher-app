@@ -54,9 +54,13 @@ export interface Movimiento {
   vehiculo_id: string | null;
   descripcion: string | null;
   created_at: string;
+  /** Trazabilidad (migración 003). La completa la base; null en registros previos. */
+  creado_por_email: string | null;
+  updated_at: string | null;
+  editado_por_email: string | null;
 }
 
-export type NuevoMovimiento = Omit<Movimiento, 'id' | 'created_at'>;
+export type NuevoMovimiento = Omit<Movimiento, 'id' | 'created_at' | 'creado_por_email' | 'updated_at' | 'editado_por_email'>;
 
 export type EstadoCuota = 'PENDIENTE' | 'COBRADA';
 

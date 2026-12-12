@@ -11,7 +11,8 @@ PWA de gestión financiera y control de flota para las unidades de negocio **UBE
    npm install
    ```
 2. Crear el esquema en Supabase: abrir **SQL Editor**, pegar `supabase/schema.sql` y ejecutar (es idempotente).
-   Si la base ya existía con la versión anterior, alcanza con `supabase/migrations/002_auth_estructura_rentabilidad.sql`.
+   Si la base ya existía, correr solo las migraciones pendientes de `supabase/migrations/` en orden
+   (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`). Todas son idempotentes.
 3. Auth (acceso solo por invitación):
    - **Authentication → Sign In / Providers**: desactivar **Allow new users to sign up**. Sin esto, cualquiera con la
      anon key podría registrarse por API aunque la app no tenga pantalla de registro.
@@ -35,7 +36,8 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 | Ruta      | Función |
 |-----------|---------|
 | `/login`  | Ingreso con email y contraseña (sin registro público) |
-| `/`       | KPIs (ingresos, egresos, resultado, **caja real**), caja por medio de pago (efectivo / digital / tarjeta), gráfico de 6 meses, filtro por unidad, últimos movimientos |
+| `/`       | **Caja real** acumulada; ingresos, egresos y resultado del período (este mes, mes anterior, 90 días, todo) con tendencia vs. el período equivalente; anillo de participación por unidad; top 5 categorías de egresos; **proyección de reservas y utilidad neta**; caja por medio de pago; gráfico de 6 meses; últimos movimientos editables |
+| `/movimientos` | Historial con filtros (tipo, unidad, período, medio de pago, categoría, patente, búsqueda), subtotales, exportación CSV y **detalle con edición / eliminación** y trazabilidad |
 | `/carga`  | Carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
 | `/flota`  | Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
@@ -49,13 +51,16 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 - **ESTRUCTURA:** gastos fijos compartidos (contador, impuestos generales, seguros). No tiene vehículos y no se mezcla con la rentabilidad de UBER, TRY ni HOTEL (solo aparece en la vista "Todas").
 - **Patente en movimientos:** egresos en cualquier unidad salvo ESTRUCTURA; ingresos solo en UBER o TRY. Resultado neto por patente = ingresos vinculados − gastos vinculados (CHECK `movimientos_vehiculo_regla`).
 - **Patentes:** formato viejo `ABC123` o Mercosur `AB123CD`. Se aceptan con espacios o guiones y se guardan normalizadas (CHECK con regex + UNIQUE).
+- **Edición y eliminación:** todo movimiento se puede editar o eliminar (con confirmación). Al cambiar monto, cuotas, fecha, medio de pago o tipo de una venta en cuotas, el trigger `fn_sincronizar_plan_cuotas` regenera el plan; si ya hay cuotas COBRADAS, esos campos quedan bloqueados (UI y base) para no reescribir plata ya cobrada. Al eliminar, las cuotas se borran en cascada: nunca quedan huérfanas.
+- **Trazabilidad:** la base registra quién cargó y quién editó por última vez (`creado_por*`, `editado_por*`, `updated_at`), sin confiar en lo que mande el cliente. Cada edición y eliminación guarda el antes/después en `auditoria` (solo lectura para usuarios).
+- **Reservas:** el resultado neto positivo del mes en curso se reparte en Fondo Mantenimiento/Flota (20%), Reserva Impuestos/Estructura (10%) y Utilidad Distribuible (resto, 70%). Los porcentajes se ajustan con sliders y se guardan en `localStorage` del dispositivo (`rolher:regla-reservas`).
 - **Fechas:** strings `YYYY-MM-DD` en hora local, para evitar el corrimiento de un día por UTC.
 
 ## Estructura
 
 ```
 app/            Rutas (App Router), layout, manifest PWA, estilos globales
-components/     UI compartida (AppShell, Field, estados), dashboard/ y flota/
+components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/ y flota/
 lib/
   types.ts        Modelo de dominio y constantes
   env.ts          Variables públicas, rutas y validación del destino post-login
@@ -64,6 +69,9 @@ lib/
   data.ts         Acceso a datos: nunca lanza, devuelve Result<T> con errores legibles
   validation.ts   Patentes, montos y validadores de formularios
   finance.ts      Cálculos puros: KPIs, flujo, semáforo, proyección, alertas de flota
+  analitica.ts    Períodos con comparación, participación por unidad, top de egresos y reservas
+  movimientos.ts  Filtros, totales y exportación CSV del historial
+  unidadesColor.ts Colores por unidad (gráficos y badges)
   useUnidades.ts  Hook resiliente: Supabase → fallback ['UBER','TRY','HOTEL'] con timeout y reintento
   useAsync.ts     Carga con estados de carga y error; descarta respuestas obsoletas
 supabase/schema.sql  Esquema completo: tablas, restricciones, índices, trigger, RLS y Realtime
