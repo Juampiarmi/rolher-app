@@ -2,6 +2,8 @@ import {
   CUOTAS_PERMITIDAS,
   MEDIOS_PAGO,
   TIPOS_MOVIMIENTO,
+  UNIDAD_ESTRUCTURA,
+  UNIDADES_INGRESO_VEHICULO,
   type CantidadCuotas,
   type MedioPago,
   type NuevoMovimiento,
@@ -71,6 +73,18 @@ export const MONTO_MAXIMO = 999_999_999_999.99;
 
 export type Errores<K extends string> = Partial<Record<K, string>>;
 
+/**
+ * ¿Se puede vincular una patente a este movimiento? (misma regla que el CHECK
+ * `movimientos_vehiculo_regla` de la base)
+ *  - EGRESO: cualquier unidad salvo ESTRUCTURA.
+ *  - INGRESO: solo UBER o TRY.
+ */
+export function admiteVehiculo(tipo: TipoMovimiento, unidad: string): boolean {
+  const u = unidad.trim().toUpperCase();
+  if (!u || u === UNIDAD_ESTRUCTURA) return false;
+  return tipo === 'EGRESO' || UNIDADES_INGRESO_VEHICULO.includes(u);
+}
+
 export interface MovimientoForm {
   unidad: string;
   fecha: string;
@@ -100,6 +114,12 @@ export function validarMovimiento(f: MovimientoForm): Errores<keyof MovimientoFo
   else if (f.cuotas > 1 && !(f.tipo === 'INGRESO' && f.medio_pago === 'TARJETA'))
     e.cuotas = 'Solo un ingreso con tarjeta puede ser en cuotas.';
 
+  if (f.vehiculo_id && !admiteVehiculo(f.tipo, f.unidad))
+    e.vehiculo_id =
+      f.unidad.trim().toUpperCase() === UNIDAD_ESTRUCTURA
+        ? 'ESTRUCTURA no se asigna a vehículos.'
+        : 'Solo los ingresos de UBER o TRY se vinculan a una patente.';
+
   if (f.descripcion.length > 280) e.descripcion = 'Máximo 280 caracteres.';
   return e;
 }
@@ -116,7 +136,7 @@ export function movimientoDesdeForm(f: MovimientoForm): NuevoMovimiento {
     monto: Math.round(monto * 100) / 100,
     medio_pago: f.medio_pago,
     cuotas: f.tipo === 'INGRESO' && f.medio_pago === 'TARJETA' ? f.cuotas : 1,
-    vehiculo_id: f.vehiculo_id || null,
+    vehiculo_id: f.vehiculo_id && admiteVehiculo(f.tipo, f.unidad) ? f.vehiculo_id : null,
     descripcion: f.descripcion.trim() || null,
   };
 }
@@ -147,6 +167,8 @@ export function validarVehiculo(f: VehiculoForm): Errores<keyof VehiculoForm> {
   if (!f.marca.trim()) e.marca = 'Ingresá la marca.';
   if (!f.modelo.trim()) e.modelo = 'Ingresá el modelo.';
   if (!f.unidad.trim()) e.unidad = 'Elegí una unidad.';
+  else if (f.unidad.trim().toUpperCase() === UNIDAD_ESTRUCTURA)
+    e.unidad = 'ESTRUCTURA es para gastos compartidos: elegí UBER, TRY u HOTEL.';
 
   const anio = parseEntero(f.anio);
   const anioMax = new Date().getFullYear() + 1;

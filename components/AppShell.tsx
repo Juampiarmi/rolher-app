@@ -2,8 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
-import { CalendarClock, Car, LayoutDashboard, PlusCircle, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CalendarClock, Car, LayoutDashboard, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
+import { cerrarSesion } from '@/lib/auth';
+import { RUTA_LOGIN } from '@/lib/env';
+import { getSupabase } from '@/lib/supabase';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -16,6 +19,28 @@ const activo = (pathname: string, href: string) => (href === '/' ? pathname === 
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [email, setEmail] = useState<string | null>(null);
+  const [saliendo, setSaliendo] = useState(false);
+  const enLogin = pathname === RUTA_LOGIN;
+
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb || enLogin) return;
+    void sb.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+    // Si la sesión se cierra o expira (incluso desde otra pestaña), volver al login.
+    const { data } = sb.auth.onAuthStateChange((evento) => {
+      if (evento === 'SIGNED_OUT') window.location.replace(RUTA_LOGIN);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [enLogin]);
+
+  async function salir() {
+    setSaliendo(true);
+    await cerrarSesion();
+    window.location.replace(RUTA_LOGIN);
+  }
+
+  if (enLogin) return <>{children}</>;
 
   return (
     <div className="min-h-dvh">
@@ -25,24 +50,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-sm font-bold text-white">R</span>
             <span className="text-base font-semibold tracking-tight">RolHer</span>
           </Link>
-          <nav className="hidden gap-1 sm:flex" aria-label="Principal">
-            {NAV.map(({ href, label, icon: Icon }) => {
-              const on = activo(pathname, href);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={on ? 'page' : undefined}
-                  className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
-                    on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {label}
-                </Link>
-              );
-            })}
-          </nav>
+          <div className="flex items-center gap-2">
+            <nav className="hidden gap-1 sm:flex" aria-label="Principal">
+              {NAV.map(({ href, label, icon: Icon }) => {
+                const on = activo(pathname, href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={on ? 'page' : undefined}
+                    className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                      on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              onClick={() => void salir()}
+              disabled={saliendo}
+              title={email ? `Cerrar sesión (${email})` : 'Cerrar sesión'}
+              aria-label="Cerrar sesión"
+              className="flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
+            >
+              {saliendo ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <LogOut className="h-4 w-4" aria-hidden />}
+              Salir
+            </button>
+          </div>
         </div>
       </header>
 

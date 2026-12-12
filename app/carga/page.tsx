@@ -15,8 +15,10 @@ import {
   type CantidadCuotas,
   type MedioPago,
   type TipoMovimiento,
+  UNIDAD_ESTRUCTURA,
 } from '@/lib/types';
 import {
+  admiteVehiculo,
   mostrarPatente,
   movimientoDesdeForm,
   parseMonto,
@@ -51,6 +53,18 @@ export default function CargaPage() {
   const valido = sinErrores(errores);
   const admiteCuotas = form.tipo === 'INGRESO' && form.medio_pago === 'TARJETA';
   const montoNum = parseMonto(form.monto);
+  const vehiculoHabilitado = admiteVehiculo(form.tipo, form.unidad);
+  const ayudaVehiculo = vehiculos.error
+    ? 'No se pudo cargar la flota'
+    : !form.unidad
+      ? 'Elegí primero la unidad'
+      : form.unidad === UNIDAD_ESTRUCTURA
+        ? 'ESTRUCTURA es gasto compartido: no se asigna a vehículos'
+        : !vehiculoHabilitado
+          ? 'Solo los ingresos de UBER o TRY se vinculan a una patente'
+          : form.tipo === 'INGRESO'
+            ? 'Suma a los ingresos generados por la patente'
+            : 'Suma a los gastos acumulados de la patente';
 
   const set = <K extends Campo>(campo: K, valor: MovimientoForm[K]) => {
     setExito(null);
@@ -59,6 +73,13 @@ export default function CargaPage() {
       // Coherencia de dependencias: categoría por tipo y cuotas solo en ingreso con tarjeta.
       if (campo === 'tipo') next.categoria = '';
       if (!(next.tipo === 'INGRESO' && next.medio_pago === 'TARJETA')) next.cuotas = 1;
+      // La patente solo se conserva si la combinación tipo/unidad la admite.
+      if (!admiteVehiculo(next.tipo, next.unidad)) next.vehiculo_id = '';
+      // Si cambió la unidad y la patente elegida es de otra unidad, se descarta.
+      if (campo === 'unidad' && next.vehiculo_id) {
+        const v = vehiculos.data?.find((x) => x.id === next.vehiculo_id);
+        if (v && v.unidad !== next.unidad) next.vehiculo_id = '';
+      }
       return next;
     });
   };
@@ -68,7 +89,7 @@ export default function CargaPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!valido || guardando) {
-      setTocados({ unidad: true, fecha: true, categoria: true, monto: true, cuotas: true, descripcion: true });
+      setTocados({ unidad: true, fecha: true, categoria: true, monto: true, cuotas: true, vehiculo_id: true, descripcion: true });
       return;
     }
     setGuardando(true);
@@ -224,16 +245,20 @@ export default function CargaPage() {
             </Field>
 
             <Field
-              label="Vehículo (opcional)"
+              label="Patente (opcional)"
               htmlFor="vehiculo"
-              hint={vehiculos.error ? 'No se pudo cargar la flota' : 'Asigna el costo a la ficha del vehículo'}
+              hint={ayudaVehiculo}
+              error={err('vehiculo_id')}
               className="sm:col-span-2"
             >
               <select
                 id="vehiculo"
                 value={form.vehiculo_id}
-                onChange={(e) => set('vehiculo_id', e.target.value)}
-                disabled={vehiculos.cargando || Boolean(vehiculos.error)}
+                onChange={(e) => {
+                  set('vehiculo_id', e.target.value);
+                  tocar('vehiculo_id');
+                }}
+                disabled={!vehiculoHabilitado || vehiculos.cargando || Boolean(vehiculos.error)}
                 className="input"
               >
                 <option value="">Sin vehículo</option>

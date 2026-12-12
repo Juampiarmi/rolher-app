@@ -1,8 +1,22 @@
 /** Cálculos financieros puros (sin I/O) para el dashboard, cuotas y flota. */
-import type { Cuota, Movimiento, Vehiculo } from './types';
+import type { Cuota, MedioPago, Movimiento, Vehiculo } from './types';
 import { claveMes, diasHasta, hoyISO, sumarDias, ultimosMeses } from './format';
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Caja disponible separada por dónde está la plata:
+ *  - efectivo: caja física (billetes en mano).
+ *  - digital: Transferencia + Mercado Pago.
+ *  - tarjeta: liquidaciones de tarjeta (pagos en un solo pago y cuotas ya cobradas)
+ *    netas de egresos pagados con tarjeta.
+ * La suma de los tres es exactamente la caja real.
+ */
+export interface SaldosMedio {
+  efectivo: number;
+  digital: number;
+  tarjeta: number;
+}
 
 export interface Kpis {
   ingresos: number;
@@ -10,46 +24,58 @@ export interface Kpis {
   resultado: number;
   /** Dinero efectivamente disponible: ingresos cobrados − egresos. */
   cajaReal: number;
+  saldos: SaldosMedio;
   /** Cuotas pendientes de cobro. */
   porCobrar: number;
   margen: number | null;
 }
 
+const grupoMedio = (m: MedioPago): keyof SaldosMedio =>
+  m === 'EFECTIVO' ? 'efectivo' : m === 'TARJETA' ? 'tarjeta' : 'digital';
+
 /**
  * - Ingresos/Egresos/Resultado: devengado (monto total del movimiento).
  * - Caja real: ingresos de contado + cuotas efectivamente cobradas − egresos.
- *   Una venta en 3/6 cuotas no entra a caja hasta que se cobra cada cuota.
+ *   Una venta en cuotas no entra a caja hasta que se cobra cada cuota.
  */
 export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string | null): Kpis {
   const enUnidad = (u: string) => unidad === null || u === unidad;
   let ingresos = 0;
   let egresos = 0;
-  let ingresosContado = 0;
+  const saldos: SaldosMedio = { efectivo: 0, digital: 0, tarjeta: 0 };
 
   for (const m of movs) {
     if (!enUnidad(m.unidad)) continue;
+    const g = grupoMedio(m.medio_pago);
     if (m.tipo === 'INGRESO') {
       ingresos += m.monto;
-      if (m.cuotas === 1) ingresosContado += m.monto;
+      // Las ventas en cuotas entran a caja por plan_cuotas, a medida que se cobran.
+      if (m.cuotas === 1) saldos[g] += m.monto;
     } else {
       egresos += m.monto;
+      saldos[g] -= m.monto;
     }
   }
 
-  let cobradas = 0;
   let porCobrar = 0;
   for (const c of cuotas) {
     if (!enUnidad(c.unidad)) continue;
-    if (c.estado === 'COBRADA') cobradas += c.monto;
+    if (c.estado === 'COBRADA') saldos.tarjeta += c.monto;
     else porCobrar += c.monto;
   }
 
+  const s: SaldosMedio = {
+    efectivo: redondear(saldos.efectivo),
+    digital: redondear(saldos.digital),
+    tarjeta: redondear(saldos.tarjeta),
+  };
   const resultado = ingresos - egresos;
   return {
     ingresos: redondear(ingresos),
     egresos: redondear(egresos),
     resultado: redondear(resultado),
-    cajaReal: redondear(ingresosContado + cobradas - egresos),
+    cajaReal: redondear(s.efectivo + s.digital + s.tarjeta),
+    saldos: s,
     porCobrar: redondear(porCobrar),
     margen: ingresos > 0 ? resultado / ingresos : null,
   };
@@ -144,12 +170,28 @@ export function nivelService(v: Vehiculo): { nivel: NivelAlerta; kmRestantes: nu
   return { nivel: 'ok', kmRestantes: km };
 }
 
-/** Egresos acumulados por vehículo (id → total). */
-export function costosPorVehiculo(movs: Movimiento[]): Map<string, number> {
-  const out = new Map<string, number>();
+export interface ResultadoVehiculo {
+  ingresos: number;
+  gastos: number;
+  /** Ganancia (+) o pérdida (−) de la patente. */
+  neto: number;
+}
+
+export const RESULTADO_VACIO: ResultadoVehiculo = { ingresos: 0, gastos: 0, neto: 0 };
+
+/** Rentabilidad neta por patente (id → ingresos, gastos y neto), devengada. */
+export function resultadoPorVehiculo(movs: Movimiento[]): Map<string, ResultadoVehiculo> {
+  const acc = new Map<string, { ingresos: number; gastos: number }>();
   for (const m of movs) {
-    if (m.tipo !== 'EGRESO' || !m.vehiculo_id) continue;
-    out.set(m.vehiculo_id, redondear((out.get(m.vehiculo_id) ?? 0) + m.monto));
+    if (!m.vehiculo_id) continue;
+    const r = acc.get(m.vehiculo_id) ?? { ingresos: 0, gastos: 0 };
+    if (m.tipo === 'INGRESO') r.ingresos += m.monto;
+    else r.gastos += m.monto;
+    acc.set(m.vehiculo_id, r);
   }
+  const out = new Map<string, ResultadoVehiculo>();
+  acc.forEach((r, id) =>
+    out.set(id, { ingresos: redondear(r.ingresos), gastos: redondear(r.gastos), neto: redondear(r.ingresos - r.gastos) }),
+  );
   return out;
 }

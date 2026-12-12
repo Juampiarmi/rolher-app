@@ -1,7 +1,9 @@
 -- =====================================================================
--- RolHer App · Esquema base de Supabase (PostgreSQL)
+-- RolHer App · Esquema completo de Supabase (PostgreSQL)
 -- Ejecutar completo en: Supabase → SQL Editor → New query → Run.
 -- Es idempotente: se puede volver a correr sin romper datos existentes.
+-- Para una base ya creada con la versión anterior alcanza con
+-- supabase/migrations/002_auth_estructura_rentabilidad.sql (mismo resultado).
 -- =====================================================================
 
 create extension if not exists pgcrypto;
@@ -16,7 +18,9 @@ create table if not exists public.unidades (
   created_at timestamptz not null default now()
 );
 
-insert into public.unidades (nombre) values ('UBER'), ('TRY'), ('HOTEL')
+-- ESTRUCTURA: gastos fijos compartidos (contador, impuestos generales, seguros)
+-- que no deben ensuciar la rentabilidad de los autos ni del hotel.
+insert into public.unidades (nombre) values ('UBER'), ('TRY'), ('HOTEL'), ('ESTRUCTURA')
 on conflict (nombre) do nothing;
 
 -- ---------------------------------------------------------------------
@@ -96,6 +100,7 @@ create index if not exists plan_cuotas_venc_idx on public.plan_cuotas (fecha_ven
 create or replace function public.fn_generar_plan_cuotas()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare
   v_base  numeric(14, 2);
@@ -125,30 +130,66 @@ create trigger trg_generar_plan_cuotas
   for each row execute function public.fn_generar_plan_cuotas();
 
 -- ---------------------------------------------------------------------
--- 6. Row Level Security
---    Etapa actual: acceso de lectura/escritura para anon y authenticated mientras
---    se integra Supabase Auth. Al activar auth, reemplazar `to anon, authenticated`
---    por `to authenticated` (y filtrar por organización si corresponde).
+-- 6. Reglas de negocio agregadas (idempotentes)
+--    * ESTRUCTURA no tiene vehículos.
+--    * Un movimiento con vehículo: nunca en ESTRUCTURA; si es INGRESO,
+--      solo en UBER o TRY (rentabilidad neta por patente).
+--    NOT VALID: se aplican a todo lo nuevo o editado sin bloquear la
+--    migración si ya hubiera filas históricas fuera de regla.
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'vehiculos_unidad_no_estructura') then
+    alter table public.vehiculos
+      add constraint vehiculos_unidad_no_estructura check (unidad <> 'ESTRUCTURA') not valid;
+  end if;
+
+  if not exists (select 1 from pg_constraint where conname = 'movimientos_vehiculo_regla') then
+    alter table public.movimientos
+      add constraint movimientos_vehiculo_regla check (
+        vehiculo_id is null
+        or (unidad <> 'ESTRUCTURA' and (tipo = 'EGRESO' or unidad in ('UBER', 'TRY')))
+      ) not valid;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 7. Seguridad: solo usuarios autenticados (Supabase Auth)
+--    * RLS activo en todas las tablas, políticas únicamente para `authenticated`.
+--    * Se revocan además los permisos de tabla del rol `anon`: aunque alguien
+--      agregue por error una política permisiva, el anónimo no puede leer ni escribir.
 -- ---------------------------------------------------------------------
 alter table public.unidades    enable row level security;
 alter table public.vehiculos   enable row level security;
 alter table public.movimientos enable row level security;
 alter table public.plan_cuotas enable row level security;
 
-drop policy if exists unidades_select on public.unidades;
-create policy unidades_select on public.unidades for select to anon, authenticated using (true);
+revoke all on table public.unidades, public.vehiculos, public.movimientos, public.plan_cuotas from anon;
 
-drop policy if exists vehiculos_all on public.vehiculos;
-create policy vehiculos_all on public.vehiculos for all to anon, authenticated using (true) with check (true);
+-- Políticas viejas (permitían anon)
+drop policy if exists unidades_select  on public.unidades;
+drop policy if exists vehiculos_all    on public.vehiculos;
+drop policy if exists movimientos_all  on public.movimientos;
+drop policy if exists plan_cuotas_all  on public.plan_cuotas;
 
-drop policy if exists movimientos_all on public.movimientos;
-create policy movimientos_all on public.movimientos for all to anon, authenticated using (true) with check (true);
+drop policy if exists unidades_select_auth on public.unidades;
+create policy unidades_select_auth on public.unidades
+  for select to authenticated using (true);
 
-drop policy if exists plan_cuotas_all on public.plan_cuotas;
-create policy plan_cuotas_all on public.plan_cuotas for all to anon, authenticated using (true) with check (true);
+drop policy if exists vehiculos_all_auth on public.vehiculos;
+create policy vehiculos_all_auth on public.vehiculos
+  for all to authenticated using (true) with check (true);
+
+drop policy if exists movimientos_all_auth on public.movimientos;
+create policy movimientos_all_auth on public.movimientos
+  for all to authenticated using (true) with check (true);
+
+drop policy if exists plan_cuotas_all_auth on public.plan_cuotas;
+create policy plan_cuotas_all_auth on public.plan_cuotas
+  for all to authenticated using (true) with check (true);
 
 -- ---------------------------------------------------------------------
--- 7. Realtime para la flota (alta de vehículos en vivo)
+-- 8. Realtime para la flota (alta de vehículos en vivo)
 -- ---------------------------------------------------------------------
 do $$
 begin

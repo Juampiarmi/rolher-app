@@ -11,11 +11,14 @@ interface Props {
   /** Si se pasa, agrega la opción "Todas" con este texto (valor ""). */
   opcionTodas?: string;
   placeholder?: string;
+  /** Unidades a ocultar (ej. ESTRUCTURA en el alta de vehículos). */
+  excluir?: readonly string[];
 }
 
 /** Selector de unidad de negocio con fallback automático y botón de reintento. */
-export function UnidadSelect({ id, value, onChange, invalid, opcionTodas, placeholder = 'Elegí una unidad' }: Props) {
-  const { unidades, origen, reintentar } = useUnidades();
+export function UnidadSelect({ id, value, onChange, invalid, opcionTodas, placeholder = 'Elegí una unidad', excluir }: Props) {
+  const { unidades: todas, origen, reintentar } = useUnidades();
+  const unidades = excluir?.length ? todas.filter((u) => !excluir.includes(u)) : todas;
 
   return (
     <div>

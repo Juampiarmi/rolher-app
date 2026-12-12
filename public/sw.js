@@ -2,9 +2,11 @@
  * - Navegación: network-first con fallback a la última versión cacheada (offline).
  * - Assets estáticos de Next (/_next/static): cache-first (son inmutables, llevan hash).
  * - Supabase y cualquier otro origen: siempre red (los datos financieros nunca se sirven viejos).
+ * - Rutas protegidas: nunca se precargan ni se cachean redirecciones al login
+ *   (el middleware decide el acceso en cada navegación con red).
  */
-const CACHE = 'rolher-v1';
-const PRECACHE = ['/', '/carga', '/cuotas', '/flota'];
+const CACHE = 'rolher-v2';
+const PRECACHE = ['/login'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -50,11 +52,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          if (res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/'))),
+        .catch(() => caches.match(req).then((hit) => hit || caches.match('/login'))),
     );
   }
 });

@@ -8,16 +8,20 @@ import { UnidadFiltro } from '@/components/UnidadFiltro';
 import { VehiculoCard } from '@/components/flota/VehiculoCard';
 import { VehiculoModal } from '@/components/flota/VehiculoModal';
 import { fetchMovimientos, fetchVehiculos, mapVehiculo } from '@/lib/data';
-import { costosPorVehiculo, nivelService, nivelVencimiento } from '@/lib/finance';
+import { nivelService, nivelVencimiento, resultadoPorVehiculo, RESULTADO_VACIO } from '@/lib/finance';
 import { getSupabase } from '@/lib/supabase';
 import { useAsync } from '@/lib/useAsync';
-import type { Movimiento, Result, Vehiculo } from '@/lib/types';
+import { UNIDAD_ESTRUCTURA, type Movimiento, type Result, type Vehiculo } from '@/lib/types';
+import { formatMoneda } from '@/lib/format';
 
-async function cargarFlota(): Promise<Result<{ vehiculos: Vehiculo[]; movs: Movimiento[] }>> {
+async function cargarFlota(): Promise<Result<{ vehiculos: Vehiculo[]; movs: Movimiento[]; errorMovs: string | null }>> {
   const [v, m] = await Promise.all([fetchVehiculos(), fetchMovimientos()]);
   if (v.error !== null) return { data: null, error: v.error };
-  // Si fallan los movimientos la flota sigue visible, solo sin costos.
-  return { data: { vehiculos: v.data, movs: m.error === null ? m.data : [] }, error: null };
+  // Si fallan los movimientos la flota sigue visible, solo sin resultados económicos.
+  return {
+    data: { vehiculos: v.data, movs: m.error === null ? m.data : [], errorMovs: m.error },
+    error: null,
+  };
 }
 
 const ordenar = (lista: Vehiculo[]) => [...lista].sort((a, b) => a.patente.localeCompare(b.patente));
@@ -58,7 +62,7 @@ export default function FlotaPage() {
     };
   }, [setData, upsert]);
 
-  const costos = useMemo(() => costosPorVehiculo(data?.movs ?? []), [data]);
+  const resultados = useMemo(() => resultadoPorVehiculo(data?.movs ?? []), [data]);
   const patentes = useMemo(() => new Set((data?.vehiculos ?? []).map((v) => v.patente)), [data]);
   const visibles = useMemo(
     () => (data?.vehiculos ?? []).filter((v) => !unidad || v.unidad === unidad),
@@ -72,6 +76,17 @@ export default function FlotaPage() {
         ),
       ).length,
     [visibles],
+  );
+  const totalFlota = useMemo(
+    () =>
+      visibles.reduce(
+        (acc, v) => {
+          const r = resultados.get(v.id) ?? RESULTADO_VACIO;
+          return { ingresos: acc.ingresos + r.ingresos, gastos: acc.gastos + r.gastos, neto: acc.neto + r.neto };
+        },
+        { ...RESULTADO_VACIO },
+      ),
+    [visibles, resultados],
   );
   const cerrarModal = useCallback(() => setModal(false), []);
 
@@ -93,7 +108,7 @@ export default function FlotaPage() {
       <ConfigBanner />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <UnidadFiltro value={unidad} onChange={setUnidad} />
+        <UnidadFiltro value={unidad} onChange={setUnidad} excluir={[UNIDAD_ESTRUCTURA]} />
         {enVivo && (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
             <Radio className="h-3.5 w-3.5" aria-hidden /> En vivo
@@ -118,10 +133,33 @@ export default function FlotaPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibles.map((v) => (
-            <VehiculoCard key={v.id} v={v} costoAcumulado={costos.get(v.id) ?? 0} />
-          ))}
+        <div className="space-y-5">
+          {data?.errorMovs && <ErrorState mensaje={`Resultados económicos no disponibles: ${data.errorMovs}`} />}
+          <Card className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
+            <div>
+              <p className="text-sm font-medium text-slate-500">Ingresos de la flota</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{formatMoneda(totalFlota.ingresos)}</p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-slate-500">Gastos de la flota</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{formatMoneda(totalFlota.gastos)}</p>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-slate-500">Resultado neto</p>
+              <p
+                className={`mt-1 text-xl font-semibold tabular-nums ${
+                  totalFlota.neto > 0 ? 'text-emerald-700' : totalFlota.neto < 0 ? 'text-rose-600' : ''
+                }`}
+              >
+                {formatMoneda(totalFlota.neto)}
+              </p>
+            </div>
+          </Card>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibles.map((v) => (
+              <VehiculoCard key={v.id} v={v} resultado={resultados.get(v.id) ?? RESULTADO_VACIO} />
+            ))}
+          </div>
         </div>
       )}
 

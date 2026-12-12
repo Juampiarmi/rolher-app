@@ -1,6 +1,6 @@
-import { CalendarCheck, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, ShieldCheck, TrendingDown, TrendingUp, Wrench, type LucideIcon } from 'lucide-react';
 import { Badge, type Tono } from '@/components/ui';
-import { nivelService, nivelVencimiento, type NivelAlerta } from '@/lib/finance';
+import { nivelService, nivelVencimiento, type NivelAlerta, type ResultadoVehiculo } from '@/lib/finance';
 import { formatFecha, formatMoneda } from '@/lib/format';
 import { formatoPatente, mostrarPatente } from '@/lib/validation';
 import type { Vehiculo } from '@/lib/types';
@@ -26,7 +26,7 @@ function Alerta({ icon: Icon, label, nivel, texto }: { icon: LucideIcon; label: 
   );
 }
 
-export function VehiculoCard({ v, costoAcumulado }: { v: Vehiculo; costoAcumulado: number }) {
+export function VehiculoCard({ v, resultado }: { v: Vehiculo; resultado: ResultadoVehiculo }) {
   const vtv = nivelVencimiento(v.vtv_vencimiento);
   const seguro = nivelVencimiento(v.seguro_vencimiento);
   const service = nivelService(v);
@@ -51,9 +51,33 @@ export function VehiculoCard({ v, costoAcumulado }: { v: Vehiculo; costoAcumulad
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2.5">
-        <p className="text-xs font-medium text-slate-500">Costos acumulados</p>
-        <p className="text-xl font-semibold tabular-nums">{formatMoneda(costoAcumulado)}</p>
+      <div className="mt-4 rounded-xl bg-slate-50 p-3">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <dt className="text-xs font-medium text-slate-500">Ingresos generados</dt>
+            <dd className="truncate text-base font-semibold tabular-nums">{formatMoneda(resultado.ingresos)}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs font-medium text-slate-500">Gastos acumulados</dt>
+            <dd className="truncate text-base font-semibold tabular-nums">{formatMoneda(resultado.gastos)}</dd>
+          </div>
+        </dl>
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-200/80 pt-3">
+          <span className="text-sm font-medium text-slate-600">Resultado neto</span>
+          <span
+            className={`flex items-center gap-1.5 text-lg font-semibold tabular-nums ${
+              resultado.neto > 0 ? 'text-emerald-700' : resultado.neto < 0 ? 'text-rose-600' : 'text-slate-900'
+            }`}
+          >
+            {resultado.neto > 0 ? (
+              <TrendingUp className="h-4 w-4" aria-hidden />
+            ) : resultado.neto < 0 ? (
+              <TrendingDown className="h-4 w-4" aria-hidden />
+            ) : null}
+            {formatMoneda(resultado.neto)}
+            <span className="sr-only">{resultado.neto >= 0 ? '(ganancia)' : '(pérdida)'}</span>
+          </span>
+        </div>
       </div>
 
       <div className="mt-3 divide-y divide-slate-100">

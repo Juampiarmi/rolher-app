@@ -5,7 +5,7 @@ import { Loader2, Save, X } from 'lucide-react';
 import { Field } from '@/components/ui';
 import { UnidadSelect } from '@/components/UnidadSelect';
 import { insertVehiculo } from '@/lib/data';
-import type { Vehiculo } from '@/lib/types';
+import { UNIDAD_ESTRUCTURA, type Vehiculo } from '@/lib/types';
 import {
   formatoPatente,
   mostrarPatente,
@@ -146,6 +146,7 @@ export function VehiculoModal({ abierto, onClose, onCreado, patentesExistentes }
                     tocar('unidad');
                   }}
                   invalid={Boolean(err('unidad'))}
+                  excluir={[UNIDAD_ESTRUCTURA]}
                 />
               </Field>
 

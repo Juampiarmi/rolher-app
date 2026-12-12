@@ -3,9 +3,17 @@
 import { useUnidades } from '@/lib/useUnidades';
 
 /** Filtro de unidad en chips (una fila con scroll horizontal en móvil). "" = todas. */
-export function UnidadFiltro({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function UnidadFiltro({
+  value,
+  onChange,
+  excluir,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  excluir?: readonly string[];
+}) {
   const { unidades } = useUnidades();
-  const opciones = ['', ...unidades];
+  const opciones = ['', ...unidades.filter((u) => !excluir?.includes(u))];
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Filtrar por unidad">
       <div className="flex w-max gap-2">

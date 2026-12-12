@@ -1,7 +1,12 @@
 /** Modelo de dominio de RolHer App. Espejo de supabase/schema.sql. */
 
-export const UNIDADES_FALLBACK = ['UBER', 'TRY', 'HOTEL'] as const;
+export const UNIDADES_FALLBACK = ['UBER', 'TRY', 'HOTEL', 'ESTRUCTURA'] as const;
 export type Unidad = string;
+
+/** Unidad de gastos fijos compartidos (contador, impuestos generales, seguros). No tiene vehículos. */
+export const UNIDAD_ESTRUCTURA = 'ESTRUCTURA';
+/** Unidades donde un INGRESO puede atribuirse a una patente (rentabilidad por vehículo). */
+export const UNIDADES_INGRESO_VEHICULO: readonly string[] = ['UBER', 'TRY'];
 
 export const TIPOS_MOVIMIENTO = ['INGRESO', 'EGRESO'] as const;
 export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
@@ -27,6 +32,8 @@ export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
     'Seguro',
     'VTV',
     'Patente / Impuestos',
+    'Impuestos generales',
+    'Honorarios contables',
     'Sueldos',
     'Insumos',
     'Servicios',

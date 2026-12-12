@@ -9,7 +9,8 @@ export function ConfigBanner() {
       <DatabaseZap className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden />
       <p>
         <strong className="font-semibold">Modo sin conexión a datos.</strong> Copiá <code>.env.example</code> a{' '}
-        <code>.env.local</code> con la URL y la anon key de Supabase y ejecutá <code>supabase/schema.sql</code>.
+        <code>.env.local</code> con la URL y la anon key de Supabase y ejecutá <code>supabase/schema.sql</code>. Sin
+        esto no es posible iniciar sesión.
       </p>
     </div>
   );

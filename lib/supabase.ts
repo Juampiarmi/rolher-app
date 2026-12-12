@@ -1,26 +1,18 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigurado } from './env';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-/** true si las variables de entorno de Supabase están presentes. */
-export const supabaseConfigurado = Boolean(url && anonKey);
+export { MENSAJE_SIN_CONFIG, supabaseConfigurado } from './env';
 
 let client: SupabaseClient | null = null;
 
 /**
- * Cliente singleton del navegador. Devuelve null si faltan las variables de entorno,
- * para que la app compile y renderice estados vacíos en lugar de romper.
+ * Cliente singleton del navegador. La sesión se guarda en cookies (no en localStorage)
+ * para que el middleware pueda validarla antes de servir cada ruta.
+ * Devuelve null si faltan las variables de entorno.
  */
 export function getSupabase(): SupabaseClient | null {
-  if (!url || !anonKey) return null;
-  if (!client) {
-    client = createClient(url, anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true },
-    });
-  }
+  if (!supabaseConfigurado) return null;
+  if (!client) client = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   return client;
 }
-
-export const MENSAJE_SIN_CONFIG =
-  'Supabase no está configurado. Definí NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local.';

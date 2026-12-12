@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Clock, PlusCircle, Scale, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Banknote, Clock, CreditCard, Landmark, PlusCircle, Scale, Wallet } from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
@@ -75,6 +75,33 @@ export default function DashboardPage() {
               negativo={kpis.resultado < 0}
             />
           </div>
+
+          <Card className="p-4 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold">Disponible por medio de pago</h2>
+              <p className="text-xs text-slate-500">Suma = caja real</p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                { label: 'Efectivo', detalle: 'Caja física, plata en mano', valor: kpis.saldos.efectivo, icon: Banknote },
+                { label: 'Digital', detalle: 'Transferencia + Mercado Pago', valor: kpis.saldos.digital, icon: Landmark },
+                { label: 'Tarjeta', detalle: 'Liquidaciones y cuotas cobradas', valor: kpis.saldos.tarjeta, icon: CreditCard },
+              ].map(({ label, detalle, valor, icon: Icon }) => (
+                <div key={label} className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100">
+                    <Icon className="h-4 w-4 text-slate-600" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">{label}</p>
+                    <p className={`truncate text-lg font-semibold tabular-nums ${valor < 0 ? 'text-rose-600' : ''}`}>
+                      {formatMoneda(valor)}
+                    </p>
+                    <p className="text-xs text-slate-500">{detalle}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
 
           {kpis.porCobrar > 0 && (
             <Link
