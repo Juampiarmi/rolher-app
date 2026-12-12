@@ -1,18 +1,34 @@
+import { useId } from 'react';
+
 /**
  * Isotipo RolHer: monograma geométrico "RH" sobre placa slate-900.
- * El travesaño de la H en verde azulado es el mismo tono de "ingresos": la marca
- * habla de plata que entra. Trazos de grosor único y terminaciones rectas.
+ * Trazo grueso y uniforme, letras con proporción casi cuadrada y aire alrededor.
+ * El travesaño de la H en verde azulado es el tono de "ingresos": la marca habla de plata que entra.
  */
-export function Isotipo({ className = 'h-8 w-8', titulo }: { className?: string; titulo?: string }) {
+export function Isotipo({ className = 'h-9 w-9', titulo }: { className?: string; titulo?: string }) {
+  // ids únicos por instancia: el header y el login pueden convivir en el DOM.
+  const uid = useId().replace(/:/g, '');
   return (
-    <svg viewBox="0 0 32 32" className={className} role={titulo ? 'img' : undefined} aria-hidden={titulo ? undefined : true} aria-label={titulo}>
-      <rect width="32" height="32" rx="8" fill="#0f172a" />
-      <g fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="square" strokeLinejoin="miter">
-        <path d="M7.5 23.5V8.5h4.6a3.75 3.75 0 0 1 0 7.5H7.5" />
-        <path d="M12.2 16l3.6 7.5" />
-        <path d="M19.6 8.5v15M25.6 8.5v15" />
+    <svg viewBox="0 0 40 40" className={className} role={titulo ? 'img' : undefined} aria-hidden={titulo ? undefined : true} aria-label={titulo}>
+      <defs>
+        <linearGradient id={`${uid}-placa`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1e293b" />
+          <stop offset="1" stopColor="#0f172a" />
+        </linearGradient>
+        <clipPath id={`${uid}-caja`}>
+          <rect x="0" y="11" width="40" height="18" />
+        </clipPath>
+      </defs>
+      <rect width="40" height="40" rx="10" fill={`url(#${uid}-placa)`} />
+      <g clipPath={`url(#${uid}-caja)`} fill="none" stroke="#ffffff" strokeWidth="3.6" strokeLinejoin="miter">
+        {/* R: asta, panza y pierna */}
+        <path d="M8.4 29V12.8h4.4a3.45 3.45 0 0 1 0 6.9H8.4" />
+        <path d="M12.6 19.7l4.4 10.2" />
+        {/* H: dos astas */}
+        <path d="M23.6 11v18M31.6 11v18" />
       </g>
-      <path d="M19.6 16h6" stroke="#2dd4bf" strokeWidth="2.6" strokeLinecap="square" />
+      {/* Travesaño teal entre las astas de la H */}
+      <path d="M25.4 20h4.4" stroke="#2dd4bf" strokeWidth="3.6" />
     </svg>
   );
 }
@@ -21,11 +37,11 @@ export function Isotipo({ className = 'h-8 w-8', titulo }: { className?: string;
 export function Marca({ compacta = false, grande = false }: { compacta?: boolean; grande?: boolean }) {
   return (
     <span className={`flex items-center ${grande ? 'flex-col gap-3 text-center' : 'gap-2.5'}`}>
-      <Isotipo className={grande ? 'h-14 w-14' : 'h-8 w-8'} />
-      <span className="flex flex-col leading-tight">
-        <span className={`font-semibold tracking-tight text-slate-900 ${grande ? 'text-2xl' : 'text-base'}`}>RolHer</span>
+      <Isotipo className={grande ? 'h-16 w-16 drop-shadow-sm' : 'h-9 w-9'} />
+      <span className="flex flex-col leading-none">
+        <span className={`font-bold tracking-[-0.02em] text-slate-900 ${grande ? 'text-[28px]' : 'text-[17px]'}`}>RolHer</span>
         <span
-          className={`text-slate-500 ${grande ? 'mt-1 text-sm' : 'text-[11px] font-medium uppercase tracking-wider'} ${
+          className={`text-slate-500 ${grande ? 'mt-2 text-sm' : 'mt-1 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[0.04em] sm:text-[10.5px] sm:tracking-[0.08em]'} ${
             compacta ? 'hidden sm:block' : ''
           }`}
         >

@@ -2,7 +2,20 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { X, ArrowDownRight, ArrowUpRight, Banknote, Clock, CreditCard, Landmark, PlusCircle, Scale, Wallet } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Banknote,
+  Clock,
+  CreditCard,
+  Landmark,
+  PlusCircle,
+  Printer,
+  Scale,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
@@ -13,10 +26,12 @@ import { TopEgresos } from '@/components/dashboard/TopEgresos';
 import { ProyeccionReservas } from '@/components/dashboard/ProyeccionReservas';
 import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
 import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
-import { fetchCuotas, fetchMovimientos, fetchVehiculos } from '@/lib/data';
+import { TraspasoSheet } from '@/components/cajas/TraspasoSheet';
+import { fetchCuotas, fetchMovimientos, fetchTraspasos, fetchVehiculos } from '@/lib/data';
 import { patentePorId } from '@/lib/movimientos';
 import { calcularKpis, flujoMensual } from '@/lib/finance';
 import {
+  diasPeriodo,
   participacionPorUnidad,
   PERIODO_DASH_LABEL,
   PERIODOS_DASH,
@@ -29,14 +44,32 @@ import {
 import { formatMoneda, hoyISO, parseISODate } from '@/lib/format';
 import { useAsync } from '@/lib/useAsync';
 import { useUnidades } from '@/lib/useUnidades';
-import type { Cuota, Movimiento, Result, Vehiculo } from '@/lib/types';
+import type { Cuota, Movimiento, Result, Traspaso, Vehiculo } from '@/lib/types';
 
-async function cargarDashboard(): Promise<Result<{ movs: Movimiento[]; cuotas: Cuota[]; vehiculos: Vehiculo[] }>> {
-  const [movs, cuotas, vehiculos] = await Promise.all([fetchMovimientos(), fetchCuotas(), fetchVehiculos()]);
+interface DatosDashboard {
+  movs: Movimiento[];
+  cuotas: Cuota[];
+  vehiculos: Vehiculo[];
+  traspasos: Traspaso[];
+  /** Aviso no bloqueante (ej. falta la migración de traspasos). */
+  avisoTraspasos: string | null;
+}
+
+async function cargarDashboard(): Promise<Result<DatosDashboard>> {
+  const [movs, cuotas, vehiculos, traspasos] = await Promise.all([fetchMovimientos(), fetchCuotas(), fetchVehiculos(), fetchTraspasos()]);
   if (movs.error !== null) return { data: null, error: movs.error };
   if (cuotas.error !== null) return { data: null, error: cuotas.error };
-  // La flota solo aporta las patentes del listado: si falla, el dashboard sigue.
-  return { data: { movs: movs.data, cuotas: cuotas.data, vehiculos: vehiculos.error === null ? vehiculos.data : [] }, error: null };
+  // Flota y traspasos son complementarios: si fallan, el dashboard sigue.
+  return {
+    data: {
+      movs: movs.data,
+      cuotas: cuotas.data,
+      vehiculos: vehiculos.error === null ? vehiculos.data : [],
+      traspasos: traspasos.error === null ? traspasos.data : [],
+      avisoTraspasos: traspasos.error,
+    },
+    error: null,
+  };
 }
 
 const mesLargo = (iso: string) =>
@@ -49,13 +82,22 @@ export default function DashboardPage() {
   const [periodo, setPeriodo] = useState<PeriodoDash>('MES');
   const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
+  const [cajas, setCajas] = useState(false);
   const { data, error, cargando, recargar } = useAsync(cargarDashboard);
   const { unidades } = useUnidades();
   const filtro = unidad || null;
   const hoy = hoyISO();
 
   const rango = useMemo(() => rangoDashboard(periodo, hoy), [periodo, hoy]);
-  const kpis = useMemo(() => (data ? calcularKpis(data.movs, data.cuotas, filtro) : null), [data, filtro]);
+  const kpis = useMemo(() => (data ? calcularKpis(data.movs, data.cuotas, filtro, data.traspasos) : null), [data, filtro]);
+  const dias = useMemo(
+    () => diasPeriodo(rango.desde, rango.hasta, data ? data.movs.filter((m) => !filtro || m.unidad === filtro) : [], hoy),
+    [rango, data, filtro, hoy],
+  );
+  const nTraspasos = useMemo(
+    () => (data ? data.traspasos.filter((t) => !filtro || t.unidad === filtro).length : 0),
+    [data, filtro],
+  );
   const actual = useMemo(() => (data ? resumen(data.movs, filtro, rango.desde, rango.hasta) : null), [data, filtro, rango]);
   const previo = useMemo(
     () => (data && rango.comparacion ? resumen(data.movs, filtro, rango.prevDesde, rango.prevHasta) : null),
@@ -91,15 +133,30 @@ export default function DashboardPage() {
 
   return (
     <>
+      {/* Encabezado de la hoja impresa */}
+      <div className="print-only mb-4 border-b border-slate-300 pb-3 text-sm text-slate-600">
+        <p className="text-base font-semibold text-slate-900">RolHer · Reporte ejecutivo</p>
+        <p>
+          Período: {PERIODO_DASH_LABEL[periodo]}
+          {rango.desde ? ` (${rango.desde} a ${rango.hasta ?? hoy})` : ''} · Unidad: {filtro ?? 'Todas'} · Emitido el {hoy}
+        </p>
+      </div>
+      <div className="print:hidden">
       <PageHeader
         title="Dashboard"
         subtitle="Caja real, resultado del período y rentabilidad por unidad"
         action={
-          <Link href="/carga" className="btn-primary w-full sm:w-auto">
-            <PlusCircle className="h-5 w-5" aria-hidden /> Nueva carga
-          </Link>
+          <div className="no-print grid grid-cols-2 gap-2 sm:flex">
+            <button type="button" onClick={() => window.print()} className="btn-secondary px-4">
+              <Printer className="h-5 w-5" aria-hidden /> Imprimir / PDF
+            </button>
+            <Link href="/carga" className="btn-primary px-4">
+              <PlusCircle className="h-5 w-5" aria-hidden /> Nueva carga
+            </Link>
+          </div>
         }
       />
+      </div>
       <ConfigBanner />
       {confirmacion && (
         <p role="status" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -110,24 +167,28 @@ export default function DashboardPage() {
         </p>
       )}
 
-      <div className="mb-5 space-y-3">
-        <UnidadFiltro value={unidad} onChange={setUnidad} />
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Período">
-          {PERIODOS_DASH.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPeriodo(p)}
-              aria-pressed={periodo === p}
-              className={`h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition ${
-                periodo === p
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
-              }`}
-            >
-              {PERIODO_DASH_LABEL[p]}
-            </button>
-          ))}
+      {/* Barra de filtros: en escritorio, una sola fila fija con efecto vidrio */}
+      <div className="no-print mb-5 sm:sticky sm:top-[4.5rem] sm:z-20">
+        <div className="space-y-2 sm:glass sm:flex sm:items-center sm:gap-2 sm:space-y-0 sm:overflow-x-auto sm:rounded-2xl sm:border sm:p-1.5">
+          <UnidadFiltro value={unidad} onChange={setUnidad} className="sm:mx-0 sm:shrink-0 sm:overflow-visible sm:px-0 sm:pb-0" />
+          <span className="hidden h-7 w-px shrink-0 bg-slate-200 sm:block" aria-hidden />
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:shrink-0 sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Período">
+            {PERIODOS_DASH.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPeriodo(p)}
+                aria-pressed={periodo === p}
+                className={`chip ${
+                  periodo === p
+                    ? 'border-teal-700 bg-teal-700 text-white'
+                    : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                }`}
+              >
+                {PERIODO_DASH_LABEL[p]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -151,12 +212,14 @@ export default function DashboardPage() {
               valor={formatMoneda(actual.ingresos)}
               icon={ArrowUpRight}
               tendencia={tendencia(actual.ingresos, previo?.ingresos, true)}
+              promedioDiario={actual.ingresos / dias}
             />
             <KpiCard
               label="Egresos"
               valor={formatMoneda(actual.egresos)}
               icon={ArrowDownRight}
               tendencia={tendencia(actual.egresos, previo?.egresos, false)}
+              promedioDiario={actual.egresos / dias}
             />
             <KpiCard
               label="Resultado neto"
@@ -165,6 +228,7 @@ export default function DashboardPage() {
               icon={Scale}
               negativo={actual.resultado < 0}
               tendencia={tendencia(actual.resultado, previo?.resultado, true)}
+              promedioDiario={actual.resultado / dias}
             />
           </div>
 
@@ -195,10 +259,22 @@ export default function DashboardPage() {
           />
 
           <Card className="p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-base font-semibold">Disponible por medio de pago</h2>
-              <p className="text-xs text-slate-500">Suma = caja real</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold">Disponible por medio de pago</h2>
+                <p className="text-xs text-slate-500">
+                  Suma = caja real{nTraspasos > 0 ? ` · incluye ${nTraspasos} movimiento${nTraspasos === 1 ? '' : 's'} entre cajas` : ''}
+                </p>
+              </div>
+              <button type="button" onClick={() => setCajas(true)} className="no-print btn-secondary h-11 w-full px-3 text-sm sm:w-auto">
+                <ArrowLeftRight className="h-4 w-4" aria-hidden /> Movimiento entre cajas
+              </button>
             </div>
+            {data?.avisoTraspasos && (
+              <p className="no-print mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Traspasos no disponibles: {data.avisoTraspasos}
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {[
                 { label: 'Efectivo', detalle: 'Caja física, plata en mano', valor: kpis.saldos.efectivo, icon: Banknote },
@@ -236,10 +312,10 @@ export default function DashboardPage() {
             <FlujoChart data={flujo} />
           </Card>
 
-          <Card>
+          <Card className="no-print">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
               <h2 className="text-base font-semibold">Últimos movimientos</h2>
-              <Link href="/movimientos" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+              <Link href="/movimientos" className="inline-flex h-11 items-center px-1 text-sm font-medium text-slate-600 hover:text-slate-900">
                 Ver todos →
               </Link>
             </div>
@@ -260,6 +336,8 @@ export default function DashboardPage() {
           </Card>
         </div>
       ) : null}
+
+      <TraspasoSheet abierto={cajas} onClose={() => setCajas(false)} unidadInicial={unidad} onCambio={() => void recargar()} />
 
       <MovimientoDetalle
         movimiento={seleccionado}

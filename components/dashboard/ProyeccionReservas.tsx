@@ -51,7 +51,7 @@ function Control({ label, detalle, valor, max, monto, color, onChange }: Control
           value={valor}
           onChange={(e) => onChange(Math.min(Number(e.target.value), max))}
           aria-label={`${label} (porcentaje)`}
-          className="h-2 min-w-0 flex-1 cursor-pointer accent-slate-900"
+          className="h-11 min-w-0 flex-1 cursor-pointer accent-slate-900"
         />
         <div className="relative w-20 shrink-0">
           <input
@@ -177,7 +177,7 @@ export function ProyeccionReservas({ resultadoMes, etiquetaMes }: { resultadoMes
           type="button"
           onClick={() => setRegla(REGLA_POR_DEFECTO)}
           disabled={esDefecto}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+          className="no-print inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Restablecer 20 / 10 / 70
         </button>

@@ -12,7 +12,7 @@ PWA de gestión financiera y control de flota para las unidades de negocio **UBE
    ```
 2. Crear el esquema en Supabase: abrir **SQL Editor**, pegar `supabase/schema.sql` y ejecutar (es idempotente).
    Si la base ya existía, correr solo las migraciones pendientes de `supabase/migrations/` en orden
-   (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`). Todas son idempotentes.
+   (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`, `004_categorias_traspasos.sql`). Todas son idempotentes.
 3. Auth (acceso solo por invitación):
    - **Authentication → Sign In / Providers**: desactivar **Allow new users to sign up**. Sin esto, cualquiera con la
      anon key podría registrarse por API aunque la app no tenga pantalla de registro.
@@ -37,8 +37,8 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 |-----------|---------|
 | `/login`  | Ingreso con email y contraseña (sin registro público) |
 | `/`       | **Caja real** acumulada; ingresos, egresos y resultado del período (este mes, mes anterior, 90 días, todo) con tendencia vs. el período equivalente; anillo de participación por unidad; top 5 categorías de egresos; **proyección de reservas y utilidad neta**; caja por medio de pago; gráfico de 6 meses; últimos movimientos editables |
-| `/movimientos` | Historial con filtros (tipo, unidad, período, medio de pago, categoría, patente, búsqueda), subtotales, exportación CSV y **detalle con edición / eliminación** y trazabilidad |
-| `/carga`  | Carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
+| `/movimientos` | Vista **Lista** o **Almanaque** (mes a mes, indicadores de ingresos/egresos por día, resumen y detalle del día, carga directa en esa fecha). Historial con filtros (tipo, unidad, período, medio de pago, categoría, patente, búsqueda), subtotales, exportación CSV y **detalle con edición / eliminación** y trazabilidad |
+| `/carga`  | Gestionar categorías, movimiento entre cajas y carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
 | `/flota`  | Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
 
@@ -54,13 +54,15 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 - **Edición y eliminación:** todo movimiento se puede editar o eliminar (con confirmación). Al cambiar monto, cuotas, fecha, medio de pago o tipo de una venta en cuotas, el trigger `fn_sincronizar_plan_cuotas` regenera el plan; si ya hay cuotas COBRADAS, esos campos quedan bloqueados (UI y base) para no reescribir plata ya cobrada. Al eliminar, las cuotas se borran en cascada: nunca quedan huérfanas.
 - **Trazabilidad:** la base registra quién cargó y quién editó por última vez (`creado_por*`, `editado_por*`, `updated_at`), sin confiar en lo que mande el cliente. Cada edición y eliminación guarda el antes/después en `auditoria` (solo lectura para usuarios).
 - **Reservas:** el resultado neto positivo del mes en curso se reparte en Fondo Mantenimiento/Flota (20%), Reserva Impuestos/Estructura (10%) y Utilidad Distribuible (resto, 70%). Los porcentajes se ajustan con sliders y se guardan en `localStorage` del dispositivo (`rolher:regla-reservas`).
+- **Categorías:** compartidas en la tabla `categorias`, por tipo. Se agregan y se archivan (nunca se borran ni se renombran). Un movimiento nuevo solo acepta una categoría activa de su tipo (trigger `fn_validar_categoria_movimiento`); los históricos conservan la suya aunque esté archivada. Si la tabla no responde, la app usa la lista base.
+- **Movimientos entre cajas:** tabla `traspasos` (Efectivo, Digital, Tarjeta). Solo cambian el saldo por medio de pago: no son ingresos ni egresos y la caja real total no cambia. Se crean o se eliminan (queda en `auditoria`).
 - **Fechas:** strings `YYYY-MM-DD` en hora local, para evitar el corrimiento de un día por UTC.
 
 ## Estructura
 
 ```
 app/            Rutas (App Router), layout, manifest PWA, estilos globales
-components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/ y flota/
+components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/ y flota/
 lib/
   types.ts        Modelo de dominio y constantes
   env.ts          Variables públicas, rutas y validación del destino post-login
@@ -72,6 +74,8 @@ lib/
   analitica.ts    Períodos con comparación, participación por unidad, top de egresos y reservas
   movimientos.ts  Filtros, totales y exportación CSV del historial
   unidadesColor.ts Colores por unidad (gráficos y badges)
+  almanaque.ts    Grilla mensual y totales por día del Almanaque
+  useCategorias.ts Categorías compartidas con respaldo local
   useUnidades.ts  Hook resiliente: Supabase → fallback ['UBER','TRY','HOTEL'] con timeout y reintento
   useAsync.ts     Carga con estados de carga y error; descarta respuestas obsoletas
 supabase/schema.sql  Esquema completo: tablas, restricciones, índices, trigger, RLS y Realtime
@@ -86,6 +90,9 @@ public/         Service worker e íconos
 - Inputs `.input`: `h-12` (48px) y `text-base` (16px), para evitar el auto-zoom de iOS.
 - Formularios en `grid grid-cols-1 sm:grid-cols-2 gap-4`.
 - Gráfico: ingresos `#0d9488`, egresos `#ea580c` (paleta validada para daltonismo).
+- Áreas táctiles de al menos 44px (chips `.chip`, botones, celdas del almanaque), verificadas en 375 y 390px.
+- Vidrio esmerilado `.glass` / `.glass-panel` en barra superior, barra inferior, filtros fijos y hojas modales (sólido si el navegador no soporta blur).
+- Impresión: `@media print` arma una hoja A4 del Dashboard (`.no-print` / `.print-only`).
 
 ## Seguridad
 

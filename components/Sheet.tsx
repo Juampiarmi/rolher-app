@@ -10,10 +10,12 @@ interface Props {
   children: ReactNode;
   /** Deshabilita el cierre (ej. mientras se guarda). */
   bloqueado?: boolean;
+  /** Ancho máximo en escritorio. */
+  ancho?: 'xl' | '2xl';
 }
 
 /** Hoja inferior en celulares y modal centrado desde `sm`. Escape, bloqueo de scroll y foco inicial. */
-export function Sheet({ abierto, onClose, titulo, children, bloqueado = false }: Props) {
+export function Sheet({ abierto, onClose, titulo, children, bloqueado = false, ancho = 'xl' }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const cerrar = useRef(onClose);
   cerrar.current = onClose;
@@ -46,21 +48,24 @@ export function Sheet({ abierto, onClose, titulo, children, bloqueado = false }:
         type="button"
         aria-label="Cerrar"
         tabIndex={-1}
-        className="absolute inset-0 animate-[fade_150ms_ease-out] bg-slate-900/40 backdrop-blur-[2px]"
+        className="absolute inset-0 animate-[fade_150ms_ease-out] bg-slate-900/35 backdrop-blur-sm"
         onClick={() => !bloqueado && onClose()}
       />
       <div
         ref={panel}
         tabIndex={-1}
-        className="relative flex max-h-[92dvh] w-full max-w-xl animate-[subir_200ms_ease-out] flex-col rounded-t-2xl border border-slate-200/80 bg-white shadow-xl outline-none sm:rounded-2xl"
+        className={`glass-panel relative flex max-h-[92dvh] w-full ${
+          ancho === '2xl' ? 'max-w-2xl' : 'max-w-xl'
+        } animate-[subir_200ms_ease-out] flex-col rounded-t-2xl outline-none sm:rounded-2xl`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 px-4 py-3 sm:px-6">
+          <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-slate-300 sm:hidden" aria-hidden />
           <h2 className="truncate text-lg font-semibold">{titulo}</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={bloqueado}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40"
             aria-label="Cerrar"
           >
             <X className="h-5 w-5" />

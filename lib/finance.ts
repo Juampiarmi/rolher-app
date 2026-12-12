@@ -1,5 +1,5 @@
 /** Cálculos financieros puros (sin I/O) para el dashboard, cuotas y flota. */
-import type { Cuota, MedioPago, Movimiento, Vehiculo } from './types';
+import type { Caja, Cuota, MedioPago, Movimiento, Traspaso, Vehiculo } from './types';
 import { claveMes, diasHasta, hoyISO, sumarDias, ultimosMeses } from './format';
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
@@ -38,7 +38,13 @@ const grupoMedio = (m: MedioPago): keyof SaldosMedio =>
  * - Caja real: ingresos de contado + cuotas efectivamente cobradas − egresos.
  *   Una venta en cuotas no entra a caja hasta que se cobra cada cuota.
  */
-export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string | null): Kpis {
+const grupoCaja = (c: Caja): keyof SaldosMedio => (c === 'EFECTIVO' ? 'efectivo' : c === 'TARJETA' ? 'tarjeta' : 'digital');
+
+/**
+ * Los traspasos entre cajas solo mueven saldo de un medio a otro: no tocan ingresos,
+ * egresos, resultado ni caja real (la suma de los tres medios no cambia).
+ */
+export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string | null, traspasos: Traspaso[] = []): Kpis {
   const enUnidad = (u: string) => unidad === null || u === unidad;
   let ingresos = 0;
   let egresos = 0;
@@ -62,6 +68,12 @@ export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string
     if (!enUnidad(c.unidad)) continue;
     if (c.estado === 'COBRADA') saldos.tarjeta += c.monto;
     else porCobrar += c.monto;
+  }
+
+  for (const t of traspasos) {
+    if (!enUnidad(t.unidad) || t.origen === t.destino) continue;
+    saldos[grupoCaja(t.origen)] -= t.monto;
+    saldos[grupoCaja(t.destino)] += t.monto;
   }
 
   const s: SaldosMedio = {

@@ -88,21 +88,36 @@ export function ParticipacionUnidades({ datos, resaltar }: { datos: Participacio
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {datos.map((d) => (
+          {datos.map((d) => {
+            const vacia = d.ingresos === 0 && d.egresos === 0;
+            return (
             <tr key={d.unidad} className={resaltar && resaltar !== d.unidad ? 'opacity-50' : ''}>
               <td className="py-2 pr-2">
-                <span className="flex items-center gap-2 font-medium text-slate-900">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorUnidad(d.unidad) }} aria-hidden />
+                <span className={`flex items-center gap-2 font-medium ${vacia ? 'text-slate-400' : 'text-slate-900'}`}>
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                    style={{ background: colorUnidad(d.unidad), opacity: vacia ? 0.35 : 1 }}
+                    aria-hidden
+                  />
                   {d.unidad}
                 </span>
-                <span className="pl-[18px] text-xs tabular-nums text-slate-500">{pct.format(d.pctIngresos)} de ingresos</span>
+                <span className={`block pl-[18px] text-xs tabular-nums ${vacia ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {vacia ? 'Sin movimientos' : `${pct.format(d.pctIngresos)} de ingresos`}
+                </span>
               </td>
-              <td className="py-2 text-right tabular-nums text-slate-900">{formatMonedaCompacta(d.ingresos)}</td>
-              <td className={`py-2 pl-2 text-right font-medium tabular-nums ${d.neto < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
-                {formatMonedaCompacta(d.neto)}
+              <td className={`py-2 text-right tabular-nums ${vacia ? 'text-slate-400' : 'text-slate-900'}`}>
+                {vacia ? '$ 0 · 0%' : formatMonedaCompacta(d.ingresos)}
+              </td>
+              <td
+                className={`py-2 pl-2 text-right font-medium tabular-nums ${
+                  vacia ? 'text-slate-300' : d.neto < 0 ? 'text-rose-600' : 'text-emerald-700'
+                }`}
+              >
+                {vacia ? '—' : formatMonedaCompacta(d.neto)}
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

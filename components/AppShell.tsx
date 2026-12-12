@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
 import { cerrarSesion } from '@/lib/auth';
 import { RUTA_LOGIN } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
 import { Marca } from '@/components/Marca';
+import { Guia } from '@/components/guia/Guia';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [email, setEmail] = useState<string | null>(null);
   const [saliendo, setSaliendo] = useState(false);
+  const [guia, setGuia] = useState(false);
   const enLogin = pathname === RUTA_LOGIN;
 
   useEffect(() => {
@@ -46,13 +48,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur supports-[backdrop-filter]:bg-white/70">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link href="/" className="rounded-lg" aria-label="RolHer · Gestión Financiera & Flota, ir al Dashboard">
+      <header data-app-chrome className="glass sticky top-0 z-30 border-b">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+          <Link href="/" className="flex min-h-[44px] min-w-0 items-center rounded-lg" aria-label="RolHer · Gestión Financiera & Flota, ir al Dashboard">
             <Marca />
           </Link>
-          <div className="flex items-center gap-2">
-            <nav className="hidden gap-1 sm:flex" aria-label="Principal">
+          <div className="flex shrink-0 items-center gap-1">
+            <nav className="mr-1 hidden gap-1 sm:flex" aria-label="Principal">
               {NAV.map(({ href, label, icon: Icon }) => {
                 const on = activo(pathname, href);
                 return (
@@ -60,26 +62,36 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={href}
                     href={href}
                     aria-current={on ? 'page' : undefined}
-                    className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
-                      on ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                    title={label}
+                    className={`flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                      on ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-900/5'
                     }`}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
-                    {label}
+                    {/* Entre 640 y 1024px solo íconos: entran las 5 secciones + Guía + Salir sin desbordar. */}
+                    <span className="sr-only lg:not-sr-only">{label}</span>
                   </Link>
                 );
               })}
             </nav>
             <button
               type="button"
+              onClick={() => setGuia(true)}
+              className="flex h-11 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white/70 px-2.5 text-sm font-semibold sm:px-3 text-slate-700 transition hover:bg-white"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden />
+              Guía
+            </button>
+            <button
+              type="button"
               onClick={() => void salir()}
               disabled={saliendo}
               title={email ? `Cerrar sesión (${email})` : 'Cerrar sesión'}
               aria-label="Cerrar sesión"
-              className="flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
+              className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-500 transition hover:bg-slate-900/5 hover:text-slate-800 disabled:opacity-60"
             >
               {saliendo ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <LogOut className="h-4 w-4" aria-hidden />}
-              Salir
+              <span className="hidden md:inline">Salir</span>
             </button>
           </div>
         </div>
@@ -89,7 +101,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Barra inferior móvil */}
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 backdrop-blur sm:hidden"
+        data-app-chrome
+        className="glass safe-bottom fixed inset-x-0 bottom-0 z-30 border-t sm:hidden"
         aria-label="Principal"
       >
         <ul className="grid grid-cols-5">
@@ -112,6 +125,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </ul>
       </nav>
+
+      <Guia abierto={guia} onClose={() => setGuia(false)} />
     </div>
   );
 }

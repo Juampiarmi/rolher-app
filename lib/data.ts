@@ -5,17 +5,22 @@
  */
 import { getSupabase, MENSAJE_SIN_CONFIG } from './supabase';
 import type {
+  Caja,
   CantidadCuotas,
+  Categoria,
   Cuota,
   EstadoCuota,
   MedioPago,
   Movimiento,
   NuevoMovimiento,
+  NuevoTraspaso,
   NuevoVehiculo,
   Result,
   TipoMovimiento,
+  Traspaso,
   Vehiculo,
 } from './types';
+import { CAJAS } from './types';
 import { hoyISO } from './format';
 
 type Row = Record<string, unknown>;
@@ -36,6 +41,9 @@ function mensajeError(err: { message?: string; code?: string } | null | undefine
   if (err.code === '42501') return 'Sin permisos para esta operación (revisá las políticas RLS).';
   // Reglas de negocio de los triggers (ej. venta con cuotas ya cobradas): el mensaje ya es para el usuario.
   if (err.code === 'P0001' && err.message) return err.message;
+  // Tabla nueva todavía no creada en Supabase (falta correr una migración).
+  if (err.code === '42P01' || err.code === 'PGRST205' || /could not find the table/i.test(err.message ?? ''))
+    return 'Falta crear esta tabla en Supabase: corré la migración pendiente (supabase/migrations/004).';
   if (err.message?.toLowerCase().includes('failed to fetch'))
     return 'Sin conexión con el servidor. Revisá tu red e intentá de nuevo.';
   return err.message || 'Error inesperado.';
@@ -208,4 +216,98 @@ export async function insertVehiculo(v: NuevoVehiculo): Promise<Result<Vehiculo>
     return { data: null, error: mensajeError(error) };
   }
   return { data: mapVehiculo(data as Row), error: null };
+}
+
+// ---------------------------------------------------------------------------
+// Categorías (migración 004)
+// ---------------------------------------------------------------------------
+
+function mapCategoria(r: Row): Categoria {
+  return {
+    id: str(r.id),
+    nombre: str(r.nombre),
+    tipo: (r.tipo === 'EGRESO' ? 'EGRESO' : 'INGRESO') as TipoMovimiento,
+    activa: r.activa !== false,
+    orden: num(r.orden),
+  };
+}
+
+export async function fetchCategorias(signal?: AbortSignal): Promise<Result<Categoria[]>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  let q = sb.from('categorias').select('id, nombre, tipo, activa, orden').order('orden').order('nombre');
+  if (signal) q = q.abortSignal(signal);
+  const { data, error } = await q;
+  if (error) return { data: null, error: mensajeError(error) };
+  return { data: (data ?? []).map(mapCategoria), error: null };
+}
+
+export async function insertCategoria(c: { nombre: string; tipo: TipoMovimiento }): Promise<Result<Categoria>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { data, error } = await sb.from('categorias').insert(c).select('id, nombre, tipo, activa, orden').single();
+  if (error)
+    return { data: null, error: error.code === '23505' ? `Ya existe la categoría "${c.nombre}" para ese tipo.` : mensajeError(error) };
+  return { data: mapCategoria(data as Row), error: null };
+}
+
+export async function setCategoriaActiva(id: string, activa: boolean): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { data, error } = await sb.from('categorias').update({ activa }).eq('id', id).select('id').maybeSingle();
+  if (error) return { data: null, error: mensajeError(error) };
+  if (!data) return { data: null, error: 'La categoría ya no existe.' };
+  return { data: true, error: null };
+}
+
+// ---------------------------------------------------------------------------
+// Traspasos entre cajas (migración 004)
+// ---------------------------------------------------------------------------
+
+const caja = (v: unknown): Caja => (CAJAS.includes(v as Caja) ? (v as Caja) : 'EFECTIVO');
+
+function mapTraspaso(r: Row): Traspaso {
+  return {
+    id: str(r.id),
+    fecha: str(r.fecha),
+    unidad: str(r.unidad),
+    origen: caja(r.origen),
+    destino: caja(r.destino),
+    monto: num(r.monto),
+    descripcion: strONull(r.descripcion),
+    created_at: str(r.created_at),
+    creado_por_email: strONull(r.creado_por_email),
+  };
+}
+
+export async function fetchTraspasos(): Promise<Result<Traspaso[]>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { data, error } = await sb
+    .from('traspasos')
+    .select('*')
+    .order('fecha', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(5000);
+  if (error) return { data: null, error: mensajeError(error) };
+  return { data: (data ?? []).map(mapTraspaso), error: null };
+}
+
+export async function insertTraspaso(t: NuevoTraspaso): Promise<Result<Traspaso>> {
+  if (!(t.monto > 0)) return { data: null, error: 'El monto debe ser mayor a 0.' };
+  if (t.origen === t.destino) return { data: null, error: 'Elegí dos cajas distintas.' };
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { data, error } = await sb.from('traspasos').insert(t).select('*').single();
+  if (error) return { data: null, error: mensajeError(error) };
+  return { data: mapTraspaso(data as Row), error: null };
+}
+
+export async function deleteTraspaso(id: string): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error, count } = await sb.from('traspasos').delete({ count: 'exact' }).eq('id', id);
+  if (error) return { data: null, error: mensajeError(error) };
+  if (count === 0) return { data: null, error: 'No se eliminó: el traspaso ya no existe o no tenés permiso.' };
+  return { data: true, error: null };
 }

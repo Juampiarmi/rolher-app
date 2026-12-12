@@ -7,15 +7,18 @@ export function UnidadFiltro({
   value,
   onChange,
   excluir,
+  className = '',
 }: {
   value: string;
   onChange: (v: string) => void;
   excluir?: readonly string[];
+  /** Clases extra del contenedor (ej. anular el sangrado negativo dentro de una barra). */
+  className?: string;
 }) {
   const { unidades } = useUnidades();
   const opciones = ['', ...unidades.filter((u) => !excluir?.includes(u))];
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Filtrar por unidad">
+    <div className={`-mx-4 overflow-x-auto px-4 pb-1 ${className}`} role="radiogroup" aria-label="Filtrar por unidad">
       <div className="flex w-max gap-2">
         {opciones.map((u) => {
           const on = value === u;

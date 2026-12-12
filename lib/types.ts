@@ -42,6 +42,40 @@ export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
   ],
 };
 
+/** Categoría editable (tabla `categorias`, migración 004). Se archivan, nunca se borran. */
+export interface Categoria {
+  id: string;
+  nombre: string;
+  tipo: TipoMovimiento;
+  activa: boolean;
+  orden: number;
+}
+
+/** Cajas donde está la plata (mismo criterio que la caja por medio de pago). */
+export const CAJAS = ['EFECTIVO', 'DIGITAL', 'TARJETA'] as const;
+export type Caja = (typeof CAJAS)[number];
+
+export const CAJA_LABEL: Record<Caja, string> = {
+  EFECTIVO: 'Efectivo',
+  DIGITAL: 'Digital',
+  TARJETA: 'Tarjeta',
+};
+
+/** Traspaso interno entre cajas: no es ingreso ni egreso, solo mueve saldo. */
+export interface Traspaso {
+  id: string;
+  fecha: string;
+  unidad: Unidad;
+  origen: Caja;
+  destino: Caja;
+  monto: number;
+  descripcion: string | null;
+  created_at: string;
+  creado_por_email: string | null;
+}
+
+export type NuevoTraspaso = Pick<Traspaso, 'fecha' | 'unidad' | 'origen' | 'destino' | 'monto' | 'descripcion'>;
+
 export interface Movimiento {
   id: string;
   fecha: string; // YYYY-MM-DD

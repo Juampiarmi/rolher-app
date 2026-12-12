@@ -79,7 +79,7 @@ export default function CuotasPage() {
           type="button"
           onClick={() => void toggle(c)}
           disabled={procesando !== null}
-          className={c.estado === 'PENDIENTE' ? 'btn-primary h-10 px-4 text-sm' : 'btn-secondary h-10 px-4 text-sm'}
+          className={c.estado === 'PENDIENTE' ? 'btn-primary h-11 px-4 text-sm' : 'btn-secondary h-11 px-4 text-sm'}
         >
           {procesando === c.id ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

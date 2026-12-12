@@ -67,7 +67,7 @@ export function ErrorState({ mensaje, onRetry }: { mensaje: string; onRetry?: ()
       <AlertTriangle className="h-5 w-5 shrink-0 text-rose-600" aria-hidden />
       <p className="flex-1 text-sm text-rose-800">{mensaje}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="btn-secondary h-10 px-4 text-sm">
+        <button type="button" onClick={onRetry} className="btn-secondary h-11 px-4 text-sm">
           <RefreshCw className="h-4 w-4" aria-hidden /> Reintentar
         </button>
       )}

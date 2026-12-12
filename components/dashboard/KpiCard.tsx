@@ -1,4 +1,5 @@
-import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, CalendarRange, Minus, type LucideIcon } from 'lucide-react';
+import { formatMoneda } from '@/lib/format';
 
 export interface Tendencia {
   /** Variación relativa (0.12 = +12%). null = sin base de comparación. */
@@ -16,14 +17,22 @@ interface Props {
   destacado?: boolean;
   negativo?: boolean;
   tendencia?: Tendencia;
+  /** Se muestra cuando no hay base de comparación (o el período no compara). */
+  promedioDiario?: number;
 }
 
 const pct = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
-function Pastilla({ t, destacado }: { t: Tendencia; destacado?: boolean }) {
-  if (t.valor === null) {
-    return <span className={`text-xs ${destacado ? 'text-slate-400' : 'text-slate-400'}`}>Sin base para comparar</span>;
-  }
+function Promedio({ valor }: { valor: number }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-slate-500">
+      <CalendarRange className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+      Promedio: <span className="font-semibold tabular-nums text-slate-700">{formatMoneda(Math.round(valor))}</span> / día
+    </span>
+  );
+}
+
+function Pastilla({ t, destacado }: { t: Tendencia & { valor: number }; destacado?: boolean }) {
   const plano = Math.abs(t.valor) < 0.005;
   const bueno = plano ? null : t.valor > 0 === t.subirEsBueno;
   const Icono = plano ? Minus : t.valor > 0 ? ArrowUpRight : ArrowDownRight;
@@ -45,7 +54,8 @@ function Pastilla({ t, destacado }: { t: Tendencia; destacado?: boolean }) {
   );
 }
 
-export function KpiCard({ label, valor, detalle, icon: Icon, destacado, negativo, tendencia }: Props) {
+export function KpiCard({ label, valor, detalle, icon: Icon, destacado, negativo, tendencia, promedioDiario }: Props) {
+  const conBase = tendencia && tendencia.valor !== null ? { ...tendencia, valor: tendencia.valor } : null;
   return (
     <div
       className={`card-interactiva flex flex-col p-4 ${
@@ -66,7 +76,11 @@ export function KpiCard({ label, valor, detalle, icon: Icon, destacado, negativo
         {valor}
       </p>
       <div className="mt-auto space-y-1 pt-2">
-        {tendencia && <Pastilla t={tendencia} destacado={destacado} />}
+        {conBase ? (
+          <Pastilla t={conBase} destacado={destacado} />
+        ) : promedioDiario !== undefined ? (
+          <Promedio valor={promedioDiario} />
+        ) : null}
         {detalle && <p className={`text-xs ${destacado ? 'text-slate-400' : 'text-slate-500'}`}>{detalle}</p>}
       </div>
     </div>

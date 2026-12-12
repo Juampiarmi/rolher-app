@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Download, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarDays, Check, Download, List, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Card, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
 import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
 import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
 import { TipoFiltro } from '@/components/movimientos/TipoFiltro';
+import { Almanaque } from '@/components/movimientos/Almanaque';
 import { fetchCuotas, fetchMovimientos, fetchVehiculos } from '@/lib/data';
 import { entregarArchivo } from '@/lib/exportar';
 import { formatFecha, formatMoneda } from '@/lib/format';
@@ -35,6 +36,19 @@ import { mostrarPatente } from '@/lib/validation';
 
 const POR_PAGINA = 100;
 const CLAVE_STORAGE = 'rolher:filtros-movimientos';
+const CLAVE_VISTA = 'rolher:vista-movimientos';
+type Vista = 'LISTA' | 'ALMANAQUE';
+
+function vistaInicial(): Vista {
+  const q = new URLSearchParams(window.location.search).get('vista');
+  if (q === 'almanaque') return 'ALMANAQUE';
+  if (q === 'lista') return 'LISTA';
+  try {
+    return sessionStorage.getItem(CLAVE_VISTA) === 'ALMANAQUE' ? 'ALMANAQUE' : 'LISTA';
+  } catch {
+    return 'LISTA';
+  }
+}
 
 async function cargar(): Promise<Result<{ movs: Movimiento[]; vehiculos: Vehiculo[]; cuotas: Cuota[] }>> {
   const [m, v, c] = await Promise.all([fetchMovimientos(), fetchVehiculos(), fetchCuotas()]);
@@ -81,11 +95,23 @@ export default function MovimientosPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>('LISTA');
 
   useEffect(() => {
     setF(filtrosIniciales());
+    setVista(vistaInicial());
     setListo(true);
   }, []);
+
+  const cambiarVista = (v: Vista) => {
+    setVista(v);
+    try {
+      sessionStorage.setItem(CLAVE_VISTA, v);
+    } catch {
+      /* ignorado */
+    }
+  };
+  const almanaque = vista === 'ALMANAQUE';
 
   useEffect(() => {
     if (!listo) return;
@@ -106,6 +132,11 @@ export default function MovimientosPage() {
   const rango = useMemo(() => rangoPeriodo(f), [f]);
   const filtrados = useMemo(() => ordenarMovimientos(filtrarMovimientos(movs, f, patentes)), [movs, f, patentes]);
   const totales = useMemo(() => totalesMovimientos(filtrados), [filtrados]);
+  // En el almanaque el período lo da el mes navegado: se aplican todos los filtros menos el período.
+  const sinPeriodo = useMemo(
+    () => filtrarMovimientos(movs, { ...f, periodo: 'TODO', desde: '', hasta: '' }, patentes),
+    [movs, f, patentes],
+  );
   const categorias = useMemo(() => {
     const lista = categoriasDisponibles(movs, f.tipo);
     return f.categoria && !lista.includes(f.categoria) ? [f.categoria, ...lista] : lista;
@@ -118,7 +149,7 @@ export default function MovimientosPage() {
     () => (seleccionado ? (data?.cuotas ?? []).filter((c) => c.movimiento_id === seleccionado.id) : []),
     [seleccionado, data],
   );
-  const nAvanzados = filtrosAvanzadosActivos(f);
+  const nAvanzados = filtrosAvanzadosActivos(f) - (almanaque && f.periodo !== FILTROS_INICIALES.periodo ? 1 : 0);
   const activos = hayFiltrosActivos(f);
 
   const textoPeriodo =
@@ -134,7 +165,7 @@ export default function MovimientosPage() {
 
   // Chips removibles de filtros avanzados activos (visibles con el panel cerrado).
   const chips: { key: string; label: string; quitar: () => void }[] = [];
-  if (f.periodo !== FILTROS_INICIALES.periodo)
+  if (!almanaque && f.periodo !== FILTROS_INICIALES.periodo)
     chips.push({ key: 'periodo', label: PERIODO_LABEL[f.periodo], quitar: () => setF((p) => ({ ...p, periodo: 'MES', desde: '', hasta: '' })) });
   if (f.medio) chips.push({ key: 'medio', label: MEDIO_PAGO_LABEL[f.medio], quitar: () => set('medio', '') });
   if (f.categoria) chips.push({ key: 'cat', label: f.categoria, quitar: () => set('categoria', '') });
@@ -162,7 +193,34 @@ export default function MovimientosPage() {
 
   return (
     <>
-      <PageHeader title="Movimientos" subtitle="Tocá un movimiento para ver su detalle, editarlo o eliminarlo" />
+      <PageHeader
+        title="Movimientos"
+        subtitle="Tocá un movimiento para ver su detalle, editarlo o eliminarlo"
+        action={
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/60 p-1" role="radiogroup" aria-label="Vista">
+            {(
+              [
+                ['LISTA', 'Lista', List],
+                ['ALMANAQUE', 'Almanaque', CalendarDays],
+              ] as const
+            ).map(([v, label, Icon]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={vista === v}
+                onClick={() => cambiarVista(v)}
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition ${
+                  vista === v ? 'bg-white text-slate-900 shadow-card' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
       <ConfigBanner />
       {confirmacion && (
         <p role="status" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -210,7 +268,7 @@ export default function MovimientosPage() {
                 key={c.key}
                 type="button"
                 onClick={c.quitar}
-                className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-slate-900/5 pl-3 pr-2 text-sm text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-900/10"
+                className="inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-slate-900/5 pl-3.5 pr-3 text-sm text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-900/10"
                 aria-label={`Quitar filtro ${c.label}`}
               >
                 <span className="truncate">{c.label}</span>
@@ -243,6 +301,11 @@ export default function MovimientosPage() {
                 </div>
               </Field>
 
+              {almanaque ? (
+                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+                  En el almanaque el período lo elegís navegando entre meses.
+                </p>
+              ) : (
               <fieldset>
                 <legend className="label">Período</legend>
                 <div className="flex flex-wrap gap-2">
@@ -270,6 +333,7 @@ export default function MovimientosPage() {
                   </div>
                 )}
               </fieldset>
+              )}
 
               <fieldset>
                 <legend className="label">Medio de pago</legend>
@@ -309,7 +373,8 @@ export default function MovimientosPage() {
               </div>
 
               <button type="button" onClick={() => setPanel(false)} className="btn-primary w-full sm:w-auto">
-                <Check className="h-5 w-5" aria-hidden /> Ver {filtrados.length} {filtrados.length === 1 ? 'movimiento' : 'movimientos'}
+                <Check className="h-5 w-5" aria-hidden />
+                {almanaque ? 'Ver almanaque' : `Ver ${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}`}
               </button>
             </div>
           </Card>
@@ -321,6 +386,8 @@ export default function MovimientosPage() {
           <LoadingState texto="Cargando movimientos…" />
         ) : error ? (
           <ErrorState mensaje={error} onRetry={() => void recargar()} />
+        ) : almanaque ? (
+          <Almanaque movs={sinPeriodo} patentes={patentes} onAbrir={setSeleccionado} />
         ) : (
           <div className="space-y-4">
             {/* Resumen de lo filtrado */}
@@ -338,7 +405,7 @@ export default function MovimientosPage() {
                   type="button"
                   onClick={() => void exportar()}
                   disabled={!filtrados.length || exportando}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
                 >
                   {exportando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
                   Exportar CSV / Excel

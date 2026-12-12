@@ -5,8 +5,8 @@ import { CheckCircle2, Loader2, Lock, Save } from 'lucide-react';
 import { Field } from '@/components/ui';
 import { UnidadSelect } from '@/components/UnidadSelect';
 import { formatMoneda } from '@/lib/format';
+import { useCategorias } from '@/lib/useCategorias';
 import {
-  CATEGORIAS,
   MEDIOS_PAGO,
   MEDIO_PAGO_LABEL,
   type CantidadCuotas,
@@ -77,11 +77,12 @@ export function MovimientoFormulario({
   const admiteCuotas = form.tipo === 'INGRESO' && form.medio_pago === 'TARJETA';
   const montoNum = parseMonto(form.monto);
   const vehiculoHabilitado = admiteVehiculo(form.tipo, form.unidad);
+  const { activas } = useCategorias();
   const categorias = useMemo(() => {
-    const base = CATEGORIAS[form.tipo];
+    const base = activas[form.tipo];
     // Una categoría histórica que ya no está en la lista se conserva al editar.
     return form.categoria && !base.includes(form.categoria) ? [form.categoria, ...base] : base;
-  }, [form.tipo, form.categoria]);
+  }, [activas, form.tipo, form.categoria]);
   const ayudaVehiculo = vehiculosError
     ? 'No se pudo cargar la flota'
     : !form.unidad

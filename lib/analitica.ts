@@ -92,6 +92,20 @@ export function resumen(movs: Movimiento[], unidad: string | null, desde: string
   return { ingresos: r2(ingresos), egresos: r2(egresos), resultado: r2(resultado), margen: ingresos > 0 ? resultado / ingresos : null };
 }
 
+/**
+ * Días calendario del período (inclusive). Sin `desde` (período "Todo"), arranca en el
+ * movimiento más antiguo. Nunca menos de 1.
+ */
+export function diasPeriodo(desde: string | null, hasta: string | null, movs: Movimiento[], hoy = hoyISO()): number {
+  let inicio = desde;
+  if (!inicio) for (const m of movs) if (!inicio || m.fecha < inicio) inicio = m.fecha;
+  const a = parseISODate(inicio ?? hoy);
+  const b = parseISODate(hasta ?? hoy);
+  if (!a || !b) return 1;
+  // Redondeo para absorber cambios de horario de verano.
+  return Math.max(1, Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1);
+}
+
 /** Variación relativa. null si no hay base de comparación (anterior = 0). */
 export function variacion(actual: number, anterior: number): number | null {
   if (!Number.isFinite(actual) || !Number.isFinite(anterior) || anterior === 0) return null;
@@ -111,15 +125,22 @@ export interface ParticipacionUnidad {
   pctIngresos: number;
 }
 
-/** Siempre sobre TODAS las unidades (es una comparación entre ellas). Orden: según `orden`, luego el resto. */
+/** Unidades operativas que siempre se listan, aunque no tengan movimientos en el período. */
+export const UNIDADES_OPERATIVAS: readonly string[] = ['UBER', 'TRY', 'HOTEL'];
+
+/**
+ * Siempre sobre TODAS las unidades (es una comparación entre ellas). Orden: según `orden`, luego el resto.
+ * Las de `siempre` aparecen aunque estén en cero; las demás, solo si tuvieron actividad.
+ */
 export function participacionPorUnidad(
   movs: Movimiento[],
   desde: string | null,
   hasta: string | null,
   orden: readonly string[],
+  siempre: readonly string[] = UNIDADES_OPERATIVAS,
 ): ParticipacionUnidad[] {
   const acc = new Map<string, { ingresos: number; egresos: number }>();
-  for (const u of orden) acc.set(u, { ingresos: 0, egresos: 0 });
+  for (const u of [...orden, ...siempre]) if (!acc.has(u)) acc.set(u, { ingresos: 0, egresos: 0 });
   for (const m of movs) {
     if (!enRango(m.fecha, desde, hasta)) continue;
     const a = acc.get(m.unidad) ?? { ingresos: 0, egresos: 0 };
@@ -129,7 +150,7 @@ export function participacionPorUnidad(
   }
   const total = [...acc.values()].reduce((s, a) => s + a.ingresos, 0);
   return [...acc.entries()]
-    .filter(([, a]) => a.ingresos > 0 || a.egresos > 0)
+    .filter(([u, a]) => siempre.includes(u) || a.ingresos > 0 || a.egresos > 0)
     .map(([unidad, a]) => ({
       unidad,
       ingresos: r2(a.ingresos),

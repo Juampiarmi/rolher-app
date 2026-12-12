@@ -1,13 +1,17 @@
 import {
+  CAJAS,
   CUOTAS_PERMITIDAS,
   MEDIOS_PAGO,
   TIPOS_MOVIMIENTO,
   UNIDAD_ESTRUCTURA,
   UNIDADES_INGRESO_VEHICULO,
+  type Caja,
   type CantidadCuotas,
+  type Categoria,
   type MedioPago,
   type Movimiento,
   type NuevoMovimiento,
+  type NuevoTraspaso,
   type NuevoVehiculo,
   type TipoMovimiento,
 } from './types';
@@ -238,3 +242,65 @@ export function vehiculoDesdeForm(f: VehiculoForm): NuevoVehiculo {
 }
 
 export const sinErrores = (e: object) => Object.keys(e).length === 0;
+
+// ---------------------------------------------------------------------------
+// Categorías (mismas reglas que el CHECK y el índice único de la base)
+// ---------------------------------------------------------------------------
+
+/** Colapsa espacios y pone en mayúscula la primera letra (respeta siglas como "GNC"). */
+export function normalizarNombreCategoria(raw: string): string {
+  const limpio = raw.replace(/\s+/g, ' ').trim();
+  return limpio ? limpio.charAt(0).toLocaleUpperCase('es-AR') + limpio.slice(1) : '';
+}
+
+export function validarNombreCategoria(raw: string, tipo: TipoMovimiento, existentes: Categoria[]): string | null {
+  const nombre = normalizarNombreCategoria(raw);
+  if (nombre.length < 2) return 'Escribí al menos 2 caracteres.';
+  if (nombre.length > 40) return 'Máximo 40 caracteres.';
+  const igual = existentes.find((c) => c.tipo === tipo && c.nombre.toLocaleLowerCase('es-AR') === nombre.toLocaleLowerCase('es-AR'));
+  if (igual) return igual.activa ? `"${igual.nombre}" ya existe.` : `"${igual.nombre}" existe archivada: reactivala abajo.`;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Traspasos entre cajas
+// ---------------------------------------------------------------------------
+
+export interface TraspasoForm {
+  unidad: string;
+  fecha: string;
+  origen: Caja;
+  destino: Caja;
+  monto: string;
+  descripcion: string;
+}
+
+export function traspasoVacio(unidad = ''): TraspasoForm {
+  return { unidad, fecha: hoyISO(), origen: 'EFECTIVO', destino: 'DIGITAL', monto: '', descripcion: '' };
+}
+
+export function validarTraspaso(f: TraspasoForm): Errores<keyof TraspasoForm> {
+  const e: Errores<keyof TraspasoForm> = {};
+  if (!f.unidad.trim()) e.unidad = 'Elegí la unidad dueña de la plata.';
+  if (!f.fecha || !parseISODate(f.fecha)) e.fecha = 'Ingresá una fecha válida.';
+  if (!CAJAS.includes(f.origen)) e.origen = 'Caja de origen inválida.';
+  if (!CAJAS.includes(f.destino)) e.destino = 'Caja de destino inválida.';
+  else if (f.origen === f.destino) e.destino = 'El destino tiene que ser otra caja.';
+  const monto = parseMonto(f.monto);
+  if (monto === null) e.monto = 'Ingresá un monto numérico (ej. 400000 o 400.000).';
+  else if (monto <= 0) e.monto = 'El monto debe ser mayor a 0.';
+  else if (monto > MONTO_MAXIMO) e.monto = 'El monto es demasiado grande.';
+  if (f.descripcion.length > 280) e.descripcion = 'Máximo 280 caracteres.';
+  return e;
+}
+
+export function traspasoDesdeForm(f: TraspasoForm): NuevoTraspaso {
+  return {
+    unidad: f.unidad.trim().toUpperCase(),
+    fecha: f.fecha,
+    origen: f.origen,
+    destino: f.destino,
+    monto: Math.round((parseMonto(f.monto) ?? 0) * 100) / 100,
+    descripcion: f.descripcion.trim() || null,
+  };
+}
