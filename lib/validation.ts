@@ -1,5 +1,6 @@
 import {
   CAJAS,
+  CATEGORIA_RETIRO,
   CUOTAS_PERMITIDAS,
   MEDIOS_PAGO,
   TIPOS_MOVIMIENTO,
@@ -83,10 +84,12 @@ export type Errores<K extends string> = Partial<Record<K, string>>;
  * `movimientos_vehiculo_regla` de la base)
  *  - EGRESO: cualquier unidad salvo ESTRUCTURA.
  *  - INGRESO: solo UBER o TRY.
+ *  - Un retiro de socio nunca lleva patente (CHECK `movimientos_retiro_sin_vehiculo`).
  */
-export function admiteVehiculo(tipo: TipoMovimiento, unidad: string): boolean {
+export function admiteVehiculo(tipo: TipoMovimiento, unidad: string, categoria = ''): boolean {
   const u = unidad.trim().toUpperCase();
   if (!u || u === UNIDAD_ESTRUCTURA) return false;
+  if (tipo === 'EGRESO' && categoria === CATEGORIA_RETIRO) return false;
   return tipo === 'EGRESO' || UNIDADES_INGRESO_VEHICULO.includes(u);
 }
 
@@ -119,9 +122,11 @@ export function validarMovimiento(f: MovimientoForm): Errores<keyof MovimientoFo
   else if (f.cuotas > 1 && !(f.tipo === 'INGRESO' && f.medio_pago === 'TARJETA'))
     e.cuotas = 'Solo un ingreso con tarjeta puede ser en cuotas.';
 
-  if (f.vehiculo_id && !admiteVehiculo(f.tipo, f.unidad))
+  if (f.vehiculo_id && !admiteVehiculo(f.tipo, f.unidad, f.categoria))
     e.vehiculo_id =
-      f.unidad.trim().toUpperCase() === UNIDAD_ESTRUCTURA
+      f.tipo === 'EGRESO' && f.categoria === CATEGORIA_RETIRO
+        ? 'Un retiro de socio no se asigna a un vehículo.'
+        : f.unidad.trim().toUpperCase() === UNIDAD_ESTRUCTURA
         ? 'ESTRUCTURA no se asigna a vehículos.'
         : 'Solo los ingresos de UBER o TRY se vinculan a una patente.';
 
@@ -171,7 +176,7 @@ export function movimientoDesdeForm(f: MovimientoForm): NuevoMovimiento {
     monto: Math.round(monto * 100) / 100,
     medio_pago: f.medio_pago,
     cuotas: f.tipo === 'INGRESO' && f.medio_pago === 'TARJETA' ? f.cuotas : 1,
-    vehiculo_id: f.vehiculo_id && admiteVehiculo(f.tipo, f.unidad) ? f.vehiculo_id : null,
+    vehiculo_id: f.vehiculo_id && admiteVehiculo(f.tipo, f.unidad, f.categoria) ? f.vehiculo_id : null,
     descripcion: f.descripcion.trim() || null,
   };
 }

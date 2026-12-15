@@ -24,6 +24,15 @@ export const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
 export const CUOTAS_PERMITIDAS = [1, 3, 6] as const;
 export type CantidadCuotas = (typeof CUOTAS_PERMITIDAS)[number];
 
+/**
+ * Categoría obligatoria de egreso para los retiros personales de los socios.
+ * No es gasto operativo: se informa aparte y no reduce la rentabilidad del negocio
+ * (sí reduce la caja). Nunca lleva patente y no se puede archivar.
+ */
+export const CATEGORIA_RETIRO = 'Retiro de socio';
+
+export const esRetiro = (m: { tipo: TipoMovimiento; categoria: string }) => m.tipo === 'EGRESO' && m.categoria === CATEGORIA_RETIRO;
+
 export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
   INGRESO: ['Viajes', 'Alquiler', 'Hospedaje', 'Servicios', 'Ventas', 'Otros ingresos'],
   EGRESO: [
@@ -39,6 +48,7 @@ export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
     'Servicios',
     'Comisiones',
     'Otros egresos',
+    CATEGORIA_RETIRO,
   ],
 };
 

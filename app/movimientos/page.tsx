@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Download, List, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarDays, Check, Download, FileText, List, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Card, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
@@ -9,6 +9,7 @@ import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
 import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
 import { TipoFiltro } from '@/components/movimientos/TipoFiltro';
 import { Almanaque } from '@/components/movimientos/Almanaque';
+import { InformeSheet } from '@/components/informe/InformeSheet';
 import { fetchCuotas, fetchMovimientos, fetchVehiculos } from '@/lib/data';
 import { entregarArchivo } from '@/lib/exportar';
 import { formatFecha, formatMoneda } from '@/lib/format';
@@ -96,6 +97,7 @@ export default function MovimientosPage() {
   const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>('LISTA');
+  const [informe, setInforme] = useState(false);
 
   useEffect(() => {
     setF(filtrosIniciales());
@@ -197,6 +199,10 @@ export default function MovimientosPage() {
         title="Movimientos"
         subtitle="Tocá un movimiento para ver su detalle, editarlo o eliminarlo"
         action={
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button type="button" onClick={() => setInforme(true)} className="btn-secondary order-last h-12 px-4 text-sm sm:order-first">
+            <FileText className="h-4 w-4" aria-hidden /> Informes / Contador
+          </button>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/60 p-1" role="radiogroup" aria-label="Vista">
             {(
               [
@@ -218,6 +224,7 @@ export default function MovimientosPage() {
                 {label}
               </button>
             ))}
+          </div>
           </div>
         }
       />
@@ -475,6 +482,8 @@ export default function MovimientosPage() {
           </div>
         )}
       </div>
+
+      <InformeSheet abierto={informe} onClose={() => setInforme(false)} unidadInicial={f.unidad} />
 
       <MovimientoDetalle
         movimiento={seleccionado}

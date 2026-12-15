@@ -5,7 +5,7 @@ import { Archive, ArchiveRestore, Loader2, Plus } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { insertCategoria, setCategoriaActiva } from '@/lib/data';
 import { notificarCambioCategorias, useCategorias } from '@/lib/useCategorias';
-import type { Categoria, TipoMovimiento } from '@/lib/types';
+import { CATEGORIA_RETIRO, type Categoria, type TipoMovimiento } from '@/lib/types';
 import { normalizarNombreCategoria, validarNombreCategoria } from '@/lib/validation';
 
 /** Alta y archivo de categorías compartidas. Nunca se borran: los movimientos históricos las conservan. */
@@ -44,6 +44,10 @@ export function GestorCategorias({ abierto, onClose, tipoInicial = 'EGRESO' }: {
   }
 
   async function cambiar(c: Categoria, activa: boolean) {
+    if (!activa && obligatoria(c)) {
+      setError(`"${CATEGORIA_RETIRO}" es obligatoria: separa los retiros personales de los gastos del negocio.`);
+      return;
+    }
     if (!activa && activas.length <= 1) {
       setError('Tiene que quedar al menos una categoría activa de este tipo.');
       return;
@@ -60,11 +64,18 @@ export function GestorCategorias({ abierto, onClose, tipoInicial = 'EGRESO' }: {
     notificarCambioCategorias();
   }
 
+  const obligatoria = (c: Categoria) => c.tipo === 'EGRESO' && c.nombre === CATEGORIA_RETIRO;
+
   const fila = (c: Categoria) => (
     <li key={c.id} className="flex min-h-[52px] items-center justify-between gap-3 px-3 py-1.5">
       <span className={`min-w-0 truncate text-[15px] ${c.activa ? 'font-medium text-slate-900' : 'text-slate-400 line-through decoration-slate-300'}`}>
         {c.nombre}
       </span>
+      {obligatoria(c) && c.activa ? (
+        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600" title="Separa los retiros personales de los gastos del negocio">
+          Obligatoria
+        </span>
+      ) : (
       <button
         type="button"
         onClick={() => void cambiar(c, !c.activa)}
@@ -83,6 +94,7 @@ export function GestorCategorias({ abierto, onClose, tipoInicial = 'EGRESO' }: {
         {c.activa ? 'Archivar' : 'Reactivar'}
         <span className="sr-only"> {c.nombre}</span>
       </button>
+      )}
     </li>
   );
 

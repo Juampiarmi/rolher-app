@@ -13,6 +13,7 @@ PWA de gestión financiera y control de flota para las unidades de negocio **UBE
 2. Crear el esquema en Supabase: abrir **SQL Editor**, pegar `supabase/schema.sql` y ejecutar (es idempotente).
    Si la base ya existía, correr solo las migraciones pendientes de `supabase/migrations/` en orden
    (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`, `004_categorias_traspasos.sql`). Todas son idempotentes.
+   Si ya habías corrido una versión anterior de la `004`, volvé a correrla: agrega "Retiro de socio" y sus reglas sin tocar datos.
 3. Auth (acceso solo por invitación):
    - **Authentication → Sign In / Providers**: desactivar **Allow new users to sign up**. Sin esto, cualquiera con la
      anon key podría registrarse por API aunque la app no tenga pantalla de registro.
@@ -39,6 +40,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 | `/`       | **Caja real** acumulada; ingresos, egresos y resultado del período (este mes, mes anterior, 90 días, todo) con tendencia vs. el período equivalente; anillo de participación por unidad; top 5 categorías de egresos; **proyección de reservas y utilidad neta**; caja por medio de pago; gráfico de 6 meses; últimos movimientos editables |
 | `/movimientos` | Vista **Lista** o **Almanaque** (mes a mes, indicadores de ingresos/egresos por día, resumen y detalle del día, carga directa en esa fecha). Historial con filtros (tipo, unidad, período, medio de pago, categoría, patente, búsqueda), subtotales, exportación CSV y **detalle con edición / eliminación** y trazabilidad |
 | `/carga`  | Gestionar categorías, movimiento entre cajas y carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
+| `/informe` | **Informe para el contador** (A4): resumen ejecutivo, comparativo por unidad, desglose por medio de pago, movimientos entre cajas y detalle cronológico. Se abre desde "Informes / Contador" (Dashboard o Movimientos) con período Este mes / Mes anterior / Rango y filtro de unidad; descarga PDF directa, impresión y Excel/CSV del período |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
 | `/flota`  | Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
 
@@ -55,6 +57,8 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 - **Trazabilidad:** la base registra quién cargó y quién editó por última vez (`creado_por*`, `editado_por*`, `updated_at`), sin confiar en lo que mande el cliente. Cada edición y eliminación guarda el antes/después en `auditoria` (solo lectura para usuarios).
 - **Reservas:** el resultado neto positivo del mes en curso se reparte en Fondo Mantenimiento/Flota (20%), Reserva Impuestos/Estructura (10%) y Utilidad Distribuible (resto, 70%). Los porcentajes se ajustan con sliders y se guardan en `localStorage` del dispositivo (`rolher:regla-reservas`).
 - **Categorías:** compartidas en la tabla `categorias`, por tipo. Se agregan y se archivan (nunca se borran ni se renombran). Un movimiento nuevo solo acepta una categoría activa de su tipo (trigger `fn_validar_categoria_movimiento`); los históricos conservan la suya aunque esté archivada. Si la tabla no responde, la app usa la lista base.
+- **Retiro de socio:** categoría de EGRESO obligatoria (no se puede archivar: trigger `fn_proteger_categorias_obligatorias`). Separa los retiros personales de los gastos del negocio: resta de la caja real, pero **no** cuenta como egreso operativo ni afecta el resultado, la participación por unidad, el top de egresos ni el gráfico de 6 meses; se informa aparte. Nunca lleva patente (CHECK `movimientos_retiro_sin_vehiculo`).
+- **Informe:** resultado neto = ingresos − egresos operativos; "después de retiros" = resultado − retiros. El desglose por medio incluye los retiros (todo lo que salió por cada medio) para conciliar. Las ventas en cuotas figuran por el total de la venta (criterio devengado).
 - **Movimientos entre cajas:** tabla `traspasos` (Efectivo, Digital, Tarjeta). Solo cambian el saldo por medio de pago: no son ingresos ni egresos y la caja real total no cambia. Se crean o se eliminan (queda en `auditoria`).
 - **Fechas:** strings `YYYY-MM-DD` en hora local, para evitar el corrimiento de un día por UTC.
 
@@ -62,7 +66,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 
 ```
 app/            Rutas (App Router), layout, manifest PWA, estilos globales
-components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/ y flota/
+components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/, informe/ y flota/
 lib/
   types.ts        Modelo de dominio y constantes
   env.ts          Variables públicas, rutas y validación del destino post-login
@@ -73,6 +77,9 @@ lib/
   finance.ts      Cálculos puros: KPIs, flujo, semáforo, proyección, alertas de flota
   analitica.ts    Períodos con comparación, participación por unidad, top de egresos y reservas
   movimientos.ts  Filtros, totales y exportación CSV del historial
+  informe.ts      Cálculo puro del informe del contador (resumen, unidades, medios, detalle) y CSV
+  informePdf.ts   PDF A4 con jsPDF + jspdf-autotable (se cargan solo al descargar)
+  informeDatos.ts Carga de datos y descarga del informe (PDF / CSV)
   unidadesColor.ts Colores por unidad (gráficos y badges)
   almanaque.ts    Grilla mensual y totales por día del Almanaque
   useCategorias.ts Categorías compartidas con respaldo local

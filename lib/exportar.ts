@@ -4,8 +4,12 @@
  * Entrega un archivo al usuario. En celulares con hoja de compartir (iOS/Android)
  * abre "Compartir" para mandarlo directo por WhatsApp o mail; si no, lo descarga.
  */
-export async function entregarArchivo(contenido: string, nombre: string, tipo = 'text/csv;charset=utf-8'): Promise<'compartido' | 'descargado' | 'cancelado'> {
-  const blob = new Blob([contenido], { type: tipo });
+export async function entregarArchivo(
+  contenido: string | Blob,
+  nombre: string,
+  tipo = 'text/csv;charset=utf-8',
+): Promise<'compartido' | 'descargado' | 'cancelado'> {
+  const blob = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo });
 
   const tactil = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   if (tactil && typeof navigator.canShare === 'function') {

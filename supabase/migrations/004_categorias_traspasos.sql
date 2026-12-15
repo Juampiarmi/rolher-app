@@ -5,8 +5,13 @@
 --     renombran, así los movimientos históricos conservan su categoría.
 --   * Movimientos nuevos (o editados en tipo/categoría) solo aceptan una
 --     categoría activa del tipo correcto. Los históricos no se tocan.
+--   * "Retiro de socio": categoría de egreso obligatoria (no se puede
+--     archivar) para separar los retiros personales de los gastos del
+--     negocio. Nunca lleva patente.
 --   * `traspasos`: movimientos internos entre cajas (Efectivo, Digital,
 --     Tarjeta). No son ingresos ni egresos: solo mueven saldo entre medios.
+-- Si ya corriste una versión anterior de esta migración, correla de nuevo:
+-- agrega "Retiro de socio" y sus reglas sin tocar nada existente.
 -- Requiere la migración 003. Ejecutar en: Supabase → SQL Editor → Run.
 -- Es idempotente.
 -- =====================================================================
@@ -74,8 +79,45 @@ insert into public.categorias (nombre, tipo, orden) values
   ('Combustible', 'EGRESO', 10), ('Mantenimiento', 'EGRESO', 20), ('Seguro', 'EGRESO', 30),
   ('VTV', 'EGRESO', 40), ('Patente / Impuestos', 'EGRESO', 50), ('Impuestos generales', 'EGRESO', 55),
   ('Honorarios contables', 'EGRESO', 60), ('Sueldos', 'EGRESO', 70), ('Insumos', 'EGRESO', 75),
-  ('Servicios', 'EGRESO', 80), ('Comisiones', 'EGRESO', 85), ('Otros egresos', 'EGRESO', 90)
+  ('Servicios', 'EGRESO', 80), ('Comisiones', 'EGRESO', 85), ('Otros egresos', 'EGRESO', 90),
+  ('Retiro de socio', 'EGRESO', 95)
 on conflict (tipo, lower(nombre)) do nothing;
+
+-- "Retiro de socio" siempre activa y con su nombre exacto.
+update public.categorias
+set activa = true
+where tipo = 'EGRESO' and nombre = 'Retiro de socio' and not activa;
+
+create or replace function public.fn_proteger_categorias_obligatorias()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.tipo = 'EGRESO' and old.nombre = 'Retiro de socio' and not new.activa then
+    raise exception using
+      errcode = 'P0001',
+      message = '"Retiro de socio" es obligatoria: separa los retiros personales de los gastos del negocio y no se puede archivar.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_proteger_categorias_obligatorias on public.categorias;
+create trigger trg_proteger_categorias_obligatorias
+  before update on public.categorias
+  for each row execute function public.fn_proteger_categorias_obligatorias();
+
+-- Un retiro de socio nunca se imputa a un vehículo (no ensucia la rentabilidad por patente).
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'movimientos_retiro_sin_vehiculo') then
+    alter table public.movimientos
+      add constraint movimientos_retiro_sin_vehiculo
+      check (not (tipo = 'EGRESO' and categoria = 'Retiro de socio' and vehiculo_id is not null)) not valid;
+  end if;
+end;
+$$;
 
 -- Categorías que ya existan en movimientos históricos quedan registradas (activas).
 insert into public.categorias (nombre, tipo)

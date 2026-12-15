@@ -1,5 +1,5 @@
 /** Analítica ejecutiva del Dashboard: períodos con comparación, participación, top de egresos y reservas. Pura. */
-import type { Movimiento } from './types';
+import { esRetiro, type Movimiento } from './types';
 import { hoyISO, parseISODate, sumarDias, toISODate } from './format';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -74,7 +74,11 @@ const enRango = (f: string, desde: string | null, hasta: string | null) =>
 
 export interface Resumen {
   ingresos: number;
+  /** Egresos operativos (sin retiros de socios). */
   egresos: number;
+  /** Retiros de socios: salen de la caja pero no son gasto del negocio. */
+  retiros: number;
+  /** Ingresos − egresos operativos. */
   resultado: number;
   margen: number | null;
 }
@@ -82,14 +86,22 @@ export interface Resumen {
 export function resumen(movs: Movimiento[], unidad: string | null, desde: string | null, hasta: string | null): Resumen {
   let ingresos = 0;
   let egresos = 0;
+  let retiros = 0;
   for (const m of movs) {
     if (unidad && m.unidad !== unidad) continue;
     if (!enRango(m.fecha, desde, hasta)) continue;
     if (m.tipo === 'INGRESO') ingresos += m.monto;
+    else if (esRetiro(m)) retiros += m.monto;
     else egresos += m.monto;
   }
   const resultado = ingresos - egresos;
-  return { ingresos: r2(ingresos), egresos: r2(egresos), resultado: r2(resultado), margen: ingresos > 0 ? resultado / ingresos : null };
+  return {
+    ingresos: r2(ingresos),
+    egresos: r2(egresos),
+    retiros: r2(retiros),
+    resultado: r2(resultado),
+    margen: ingresos > 0 ? resultado / ingresos : null,
+  };
 }
 
 /**
@@ -142,7 +154,7 @@ export function participacionPorUnidad(
   const acc = new Map<string, { ingresos: number; egresos: number }>();
   for (const u of [...orden, ...siempre]) if (!acc.has(u)) acc.set(u, { ingresos: 0, egresos: 0 });
   for (const m of movs) {
-    if (!enRango(m.fecha, desde, hasta)) continue;
+    if (!enRango(m.fecha, desde, hasta) || esRetiro(m)) continue;
     const a = acc.get(m.unidad) ?? { ingresos: 0, egresos: 0 };
     if (m.tipo === 'INGRESO') a.ingresos += m.monto;
     else a.egresos += m.monto;
@@ -181,7 +193,8 @@ export function topCategoriasEgresos(
   const acc = new Map<string, number>();
   let total = 0;
   for (const m of movs) {
-    if (m.tipo !== 'EGRESO') continue;
+    // Solo gastos operativos: los retiros de socios se informan aparte.
+    if (m.tipo !== 'EGRESO' || esRetiro(m)) continue;
     if (unidad && m.unidad !== unidad) continue;
     if (!enRango(m.fecha, desde, hasta)) continue;
     acc.set(m.categoria, (acc.get(m.categoria) ?? 0) + m.monto);

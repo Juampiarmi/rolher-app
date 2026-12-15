@@ -7,6 +7,7 @@ import {
   Car,
   ChevronDown,
   CreditCard,
+  FileText,
   LayoutDashboard,
   PlusCircle,
   Tags,
@@ -41,6 +42,9 @@ const SECCIONES: Seccion[] = [
         <b>¿Cuándo vincular patente?</b> Siempre que el gasto sea de un auto puntual (nafta, GNC, service, lavado) y en los
         ingresos de UBER o TRY de ese auto. Así la ficha de Flota muestra cuánto gana o pierde cada vehículo. Los gastos de
         ESTRUCTURA (contador, impuestos generales) nunca llevan patente.
+        <br />
+        <b>¿Un socio se lleva plata?</b> Cargalo como egreso con la categoría <b>Retiro de socio</b>. No cuenta como gasto del
+        negocio (la rentabilidad no baja), pero sí descuenta de la caja y el contador lo ve por separado.
       </>
     ),
   },
@@ -94,6 +98,18 @@ const SECCIONES: Seccion[] = [
       <><b>Participación por unidad</b> muestra qué parte de lo que entra aporta cada negocio y su neto.</>,
       <><b>Proyección de reservas</b> reparte la ganancia del mes: fondo para los autos, reserva para impuestos y lo que se puede distribuir.</>,
       <>Con <b>Imprimir / PDF</b> sacás una hoja A4 para la reunión de socios.</>,
+    ],
+  },
+  {
+    id: 'informes',
+    icon: FileText,
+    titulo: 'Informe para el contador',
+    resumen: 'PDF del mes o de un período, listo para mandar.',
+    pasos: [
+      <>Tocá <b>Informes / Contador</b> en el Dashboard o en Movimientos.</>,
+      <>Elegí <b>Este mes</b>, <b>Mes anterior</b> o un <b>rango</b> con fecha desde y hasta, y la unidad (o todas).</>,
+      <>Tocá <b>Descargar informe PDF</b>: trae el resumen (con los retiros de socios aparte), el comparativo por unidad, los totales por medio de pago y el detalle de cada movimiento.</>,
+      <>Si el contador prefiere planilla, tocá <b>Excel / CSV del período</b>. Con <b>Ver e imprimir</b> lo ves en pantalla antes de imprimirlo.</>,
     ],
   },
   {

@@ -192,15 +192,15 @@ export function ordenarMovimientos(movs: Movimiento[]): Movimiento[] {
 //   - textos que empiezan con = + - @ se neutralizan (inyección de fórmulas)
 // ---------------------------------------------------------------------------
 
-const SEP = ';';
+export const SEP = ';';
 
-function celdaTexto(v: string): string {
+export function celdaTexto(v: string): string {
   let s = v ?? '';
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-const celdaNumero = (n: number) => n.toFixed(2).replace('.', ',');
+export const celdaNumero = (n: number) => n.toFixed(2).replace('.', ',');
 
 function fechaAR(iso: string): string {
   const [y, m, d] = iso.split('-');

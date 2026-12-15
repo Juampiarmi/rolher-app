@@ -9,6 +9,7 @@ import {
   Banknote,
   Clock,
   CreditCard,
+  FileText,
   Landmark,
   PlusCircle,
   Printer,
@@ -27,6 +28,7 @@ import { ProyeccionReservas } from '@/components/dashboard/ProyeccionReservas';
 import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
 import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
 import { TraspasoSheet } from '@/components/cajas/TraspasoSheet';
+import { InformeSheet } from '@/components/informe/InformeSheet';
 import { fetchCuotas, fetchMovimientos, fetchTraspasos, fetchVehiculos } from '@/lib/data';
 import { patentePorId } from '@/lib/movimientos';
 import { calcularKpis, flujoMensual } from '@/lib/finance';
@@ -83,6 +85,7 @@ export default function DashboardPage() {
   const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
   const [cajas, setCajas] = useState(false);
+  const [informe, setInforme] = useState(false);
   const { data, error, cargando, recargar } = useAsync(cargarDashboard);
   const { unidades } = useUnidades();
   const filtro = unidad || null;
@@ -147,10 +150,13 @@ export default function DashboardPage() {
         subtitle="Caja real, resultado del período y rentabilidad por unidad"
         action={
           <div className="no-print grid grid-cols-2 gap-2 sm:flex">
-            <button type="button" onClick={() => window.print()} className="btn-secondary px-4">
-              <Printer className="h-5 w-5" aria-hidden /> Imprimir / PDF
+            <button type="button" onClick={() => setInforme(true)} className="btn-secondary px-3 text-sm sm:px-4 sm:text-base">
+              <FileText className="h-5 w-5" aria-hidden /> Informes / Contador
             </button>
-            <Link href="/carga" className="btn-primary px-4">
+            <button type="button" onClick={() => window.print()} className="btn-secondary px-3 text-sm sm:px-4 sm:text-base">
+              <Printer className="h-5 w-5" aria-hidden /> Imprimir
+            </button>
+            <Link href="/carga" className="btn-primary col-span-2 px-4">
               <PlusCircle className="h-5 w-5" aria-hidden /> Nueva carga
             </Link>
           </div>
@@ -215,7 +221,7 @@ export default function DashboardPage() {
               promedioDiario={actual.ingresos / dias}
             />
             <KpiCard
-              label="Egresos"
+              label="Egresos operativos"
               valor={formatMoneda(actual.egresos)}
               icon={ArrowDownRight}
               tendencia={tendencia(actual.egresos, previo?.egresos, false)}
@@ -224,7 +230,10 @@ export default function DashboardPage() {
             <KpiCard
               label="Resultado neto"
               valor={formatMoneda(actual.resultado)}
-              detalle={actual.margen === null ? 'Sin ingresos en el período' : `Margen ${pct1(actual.margen)}`}
+              detalle={
+                (actual.margen === null ? 'Sin ingresos en el período' : `Margen ${pct1(actual.margen)}`) +
+                (actual.retiros > 0 ? ` · Retiros de socios ${formatMoneda(actual.retiros)} aparte` : '')
+              }
               icon={Scale}
               negativo={actual.resultado < 0}
               tendencia={tendencia(actual.resultado, previo?.resultado, true)}
@@ -308,7 +317,7 @@ export default function DashboardPage() {
           )}
 
           <Card className="p-4 sm:p-5">
-            <h2 className="mb-3 text-base font-semibold">Ingresos vs. egresos · últimos 6 meses</h2>
+            <h2 className="mb-3 text-base font-semibold">Ingresos vs. egresos operativos · últimos 6 meses</h2>
             <FlujoChart data={flujo} />
           </Card>
 
@@ -337,6 +346,7 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
+      <InformeSheet abierto={informe} onClose={() => setInforme(false)} unidadInicial={unidad} />
       <TraspasoSheet abierto={cajas} onClose={() => setCajas(false)} unidadInicial={unidad} onCambio={() => void recargar()} />
 
       <MovimientoDetalle

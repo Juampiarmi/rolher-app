@@ -1,5 +1,5 @@
 /** Cálculos financieros puros (sin I/O) para el dashboard, cuotas y flota. */
-import type { Caja, Cuota, MedioPago, Movimiento, Traspaso, Vehiculo } from './types';
+import { esRetiro, type Caja, type Cuota, type MedioPago, type Movimiento, type Traspaso, type Vehiculo } from './types';
 import { claveMes, diasHasta, hoyISO, sumarDias, ultimosMeses } from './format';
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
@@ -105,7 +105,8 @@ export function flujoMensual(movs: Movimiento[], unidad: string | null, meses = 
   for (const m of movs) {
     if (unidad !== null && m.unidad !== unidad) continue;
     const p = mapa.get(claveMes(m.fecha));
-    if (!p) continue;
+    // Gráfico de rentabilidad: los retiros de socios no son gasto operativo.
+    if (!p || esRetiro(m)) continue;
     if (m.tipo === 'INGRESO') p.ingresos += m.monto;
     else p.egresos += m.monto;
   }

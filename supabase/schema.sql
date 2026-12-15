@@ -381,7 +381,7 @@ create policy auditoria_select_auth on public.auditoria
   for select to authenticated using (true);
 
 -- =====================================================================
--- 10. Categorías editables y traspasos entre cajas (= migración 004)
+-- 10. Categorías editables, "Retiro de socio" y traspasos entre cajas (= migración 004)
 -- =====================================================================
 -- 1. Sellos de autoría genéricos (mismo criterio que movimientos)
 create or replace function public.fn_sellar_autoria()
@@ -446,8 +446,45 @@ insert into public.categorias (nombre, tipo, orden) values
   ('Combustible', 'EGRESO', 10), ('Mantenimiento', 'EGRESO', 20), ('Seguro', 'EGRESO', 30),
   ('VTV', 'EGRESO', 40), ('Patente / Impuestos', 'EGRESO', 50), ('Impuestos generales', 'EGRESO', 55),
   ('Honorarios contables', 'EGRESO', 60), ('Sueldos', 'EGRESO', 70), ('Insumos', 'EGRESO', 75),
-  ('Servicios', 'EGRESO', 80), ('Comisiones', 'EGRESO', 85), ('Otros egresos', 'EGRESO', 90)
+  ('Servicios', 'EGRESO', 80), ('Comisiones', 'EGRESO', 85), ('Otros egresos', 'EGRESO', 90),
+  ('Retiro de socio', 'EGRESO', 95)
 on conflict (tipo, lower(nombre)) do nothing;
+
+-- "Retiro de socio" siempre activa y con su nombre exacto.
+update public.categorias
+set activa = true
+where tipo = 'EGRESO' and nombre = 'Retiro de socio' and not activa;
+
+create or replace function public.fn_proteger_categorias_obligatorias()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.tipo = 'EGRESO' and old.nombre = 'Retiro de socio' and not new.activa then
+    raise exception using
+      errcode = 'P0001',
+      message = '"Retiro de socio" es obligatoria: separa los retiros personales de los gastos del negocio y no se puede archivar.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_proteger_categorias_obligatorias on public.categorias;
+create trigger trg_proteger_categorias_obligatorias
+  before update on public.categorias
+  for each row execute function public.fn_proteger_categorias_obligatorias();
+
+-- Un retiro de socio nunca se imputa a un vehículo (no ensucia la rentabilidad por patente).
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'movimientos_retiro_sin_vehiculo') then
+    alter table public.movimientos
+      add constraint movimientos_retiro_sin_vehiculo
+      check (not (tipo = 'EGRESO' and categoria = 'Retiro de socio' and vehiculo_id is not null)) not valid;
+  end if;
+end;
+$$;
 
 -- Categorías que ya existan en movimientos históricos quedan registradas (activas).
 insert into public.categorias (nombre, tipo)

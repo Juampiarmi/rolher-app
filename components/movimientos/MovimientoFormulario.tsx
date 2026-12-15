@@ -7,6 +7,7 @@ import { UnidadSelect } from '@/components/UnidadSelect';
 import { formatMoneda } from '@/lib/format';
 import { useCategorias } from '@/lib/useCategorias';
 import {
+  CATEGORIA_RETIRO,
   MEDIOS_PAGO,
   MEDIO_PAGO_LABEL,
   type CantidadCuotas,
@@ -76,7 +77,8 @@ export function MovimientoFormulario({
   const sinCambios = requiereCambios && JSON.stringify(form) === JSON.stringify(inicial);
   const admiteCuotas = form.tipo === 'INGRESO' && form.medio_pago === 'TARJETA';
   const montoNum = parseMonto(form.monto);
-  const vehiculoHabilitado = admiteVehiculo(form.tipo, form.unidad);
+  const vehiculoHabilitado = admiteVehiculo(form.tipo, form.unidad, form.categoria);
+  const esRetiroSocio = form.tipo === 'EGRESO' && form.categoria === CATEGORIA_RETIRO;
   const { activas } = useCategorias();
   const categorias = useMemo(() => {
     const base = activas[form.tipo];
@@ -87,7 +89,9 @@ export function MovimientoFormulario({
     ? 'No se pudo cargar la flota'
     : !form.unidad
       ? 'Elegí primero la unidad'
-      : form.unidad === UNIDAD_ESTRUCTURA
+      : esRetiroSocio
+        ? 'Retiro personal de un socio: no se asigna a vehículos'
+        : form.unidad === UNIDAD_ESTRUCTURA
         ? 'ESTRUCTURA es gasto compartido: no se asigna a vehículos'
         : !vehiculoHabilitado
           ? 'Solo los ingresos de UBER o TRY se vinculan a una patente'
@@ -103,7 +107,7 @@ export function MovimientoFormulario({
       if (campo === 'tipo') next.categoria = '';
       if (!(next.tipo === 'INGRESO' && next.medio_pago === 'TARJETA')) next.cuotas = 1;
       // La patente solo se conserva si la combinación tipo/unidad la admite.
-      if (!admiteVehiculo(next.tipo, next.unidad)) next.vehiculo_id = '';
+      if (!admiteVehiculo(next.tipo, next.unidad, next.categoria)) next.vehiculo_id = '';
       // Si cambió la unidad y la patente elegida es de otra unidad, se descarta.
       if (campo === 'unidad' && next.vehiculo_id) {
         const v = vehiculos.find((x) => x.id === next.vehiculo_id);
