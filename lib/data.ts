@@ -33,7 +33,7 @@ const numONull = (v: unknown): number | null => (v === null || v === undefined ?
 const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const strONull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
-function mensajeError(err: { message?: string; code?: string } | null | undefined): string {
+export function mensajeError(err: { message?: string; code?: string } | null | undefined): string {
   if (!err) return 'Error desconocido.';
   if (err.code === '23505') return 'Ya existe un registro con esos datos (duplicado).';
   if (err.code === '23514') return 'Los datos no cumplen las reglas de validación de la base.';

@@ -1,0 +1,434 @@
+'use client';
+
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { AlertTriangle, Loader2, Lock, Save } from 'lucide-react';
+import { Sheet } from '@/components/Sheet';
+import { Field } from '@/components/ui';
+import { guardarCierre, guardarMovimientoInterno } from '@/lib/hotelData';
+import {
+  CATEGORIAS_HOTEL,
+  cierreExistente,
+  cierreVacio,
+  filasDesdeCierre,
+  formInternoDesde,
+  formInternoVacio,
+  internoDesdeForm,
+  TURNO_RECEPCION_LABEL,
+  TURNOS_RECEPCION,
+  validarCierre,
+  validarMovimientoInterno,
+  type CierreForm,
+  type MovimientoInterno,
+  type MovimientoInternoForm,
+  type TurnoRecepcion,
+} from '@/lib/hotel';
+import { formatMoneda, hoyISO } from '@/lib/format';
+import { MEDIOS_PAGO, MEDIO_PAGO_LABEL, type MedioPago } from '@/lib/types';
+import { parseMonto, sinErrores } from '@/lib/validation';
+
+type Modo = 'CIERRE' | 'EGRESO' | 'INGRESO';
+const MODOS: { v: Modo; label: string }[] = [
+  { v: 'CIERRE', label: 'Cierre de turno' },
+  { v: 'EGRESO', label: 'Egreso' },
+  { v: 'INGRESO', label: 'Otro ingreso' },
+];
+
+const msgError = (texto: string) => (
+  <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">
+    {texto}
+  </p>
+);
+
+/** Turno de recepción en 3 botones grandes (Mañana / Tarde / Noche). */
+function TurnoRecepcionPicker({
+  value,
+  onChange,
+  error,
+  opcional = false,
+}: {
+  value: TurnoRecepcion | '';
+  onChange: (v: TurnoRecepcion | '') => void;
+  error?: string;
+  opcional?: boolean;
+}) {
+  return (
+    <fieldset>
+      <legend className="label">
+        Turno de recepción{!opcional && <span className="ml-0.5 text-rose-500">*</span>}
+        {opcional && <span className="font-normal text-slate-500"> (opcional)</span>}
+      </legend>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Turno de recepción">
+        {TURNOS_RECEPCION.map((t) => {
+          const on = value === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(on && opcional ? '' : t)}
+              className={`h-12 rounded-xl border text-base font-semibold transition ${
+                on ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {TURNO_RECEPCION_LABEL[t]}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="mt-1.5 text-sm text-rose-600">{error}</p>}
+    </fieldset>
+  );
+}
+
+/** Alta o edición en la caja interna. Todo queda Privado hasta declararlo en RolHer. */
+export function MovimientoInternoSheet({
+  abierto,
+  editar,
+  fechaInicial,
+  existentes,
+  onClose,
+  onGuardado,
+}: {
+  abierto: boolean;
+  editar: MovimientoInterno | null;
+  fechaInicial?: string;
+  /** Movimientos del mes: sugerencias (categorías, recepcionistas) y aviso de cierre duplicado. */
+  existentes: readonly MovimientoInterno[];
+  onClose: () => void;
+  onGuardado: (filas: MovimientoInterno[], nuevo: boolean) => void;
+}) {
+  const uid = useId();
+  const id = (c: string) => `${uid}-${c}`;
+  const [modo, setModo] = useState<Modo>('CIERRE');
+  const [form, setForm] = useState<MovimientoInternoForm>(() => formInternoVacio(hoyISO()));
+  const [cierre, setCierre] = useState<CierreForm>(() => cierreVacio(hoyISO()));
+  const [intento, setIntento] = useState(false);
+  const [tocados, setTocados] = useState<Record<string, boolean>>({});
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    const fecha = fechaInicial ?? hoyISO();
+    setModo(editar ? (editar.tipo === 'EGRESO' ? 'EGRESO' : 'INGRESO') : 'CIERRE');
+    setForm(editar ? formInternoDesde(editar) : formInternoVacio(fecha));
+    setCierre(cierreVacio(fecha));
+    setIntento(false);
+    setTocados({});
+    setErrorServidor(null);
+  }, [abierto, editar, fechaInicial]);
+
+  const cambiarModo = (m: Modo) => {
+    setModo(m);
+    setIntento(false);
+    setTocados({});
+    // Se conserva la fecha elegida al pasar de un modo a otro.
+    setForm((f) => ({ ...formInternoVacio(f.fecha, m === 'EGRESO' ? 'EGRESO' : 'INGRESO'), fecha: f.fecha }));
+  };
+
+  const esCierre = !editar && modo === 'CIERRE';
+  const erroresForm = useMemo(() => validarMovimientoInterno(form), [form]);
+  const erroresCierre = useMemo(() => validarCierre(cierre), [cierre]);
+  const ver = (c: string) => intento || tocados[c];
+  const errF = (c: keyof MovimientoInternoForm) => (ver(c) ? erroresForm[c] : undefined);
+  const errC = (c: keyof CierreForm) => (ver(`c-${c}`) ? erroresCierre[c] : undefined);
+  const tocar = (c: string) => setTocados((t) => ({ ...t, [c]: true }));
+  const setF = <K extends keyof MovimientoInternoForm>(k: K, v: MovimientoInternoForm[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const setC = <K extends keyof CierreForm>(k: K, v: CierreForm[K]) => setCierre((f) => ({ ...f, [k]: v }));
+
+  const recepcionistas = useMemo(
+    () => [...new Set(existentes.map((m) => m.recepcionista).filter((x): x is string => Boolean(x)))].sort((a, b) => a.localeCompare(b, 'es')),
+    [existentes],
+  );
+  const sugerencias = useMemo(
+    () =>
+      [...new Set([...CATEGORIAS_HOTEL[form.tipo], ...existentes.filter((m) => m.tipo === form.tipo).map((m) => m.categoria)])].sort((a, b) =>
+        a.localeCompare(b, 'es'),
+      ),
+    [form.tipo, existentes],
+  );
+  const duplicado = esCierre && cierreExistente(existentes, cierre.fecha, cierre.turno);
+  const totalCierre = (parseMonto(cierre.efectivo) ?? 0) + (parseMonto(cierre.tarjeta) ?? 0);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setIntento(true);
+    if (guardando) return;
+    setErrorServidor(null);
+    if (esCierre) {
+      if (!sinErrores(erroresCierre)) return;
+      setGuardando(true);
+      const res = await guardarCierre(filasDesdeCierre(cierre));
+      setGuardando(false);
+      if (res.error !== null) return setErrorServidor(res.error);
+      onGuardado(res.data, true);
+    } else {
+      if (!sinErrores(erroresForm)) return;
+      setGuardando(true);
+      const res = await guardarMovimientoInterno(internoDesdeForm(form), editar?.id);
+      setGuardando(false);
+      if (res.error !== null) return setErrorServidor(res.error);
+      onGuardado([res.data], !editar);
+    }
+    onClose();
+  }
+
+  const listaRecepcionistas = (
+    <datalist id={id('recepcionistas')}>
+      {recepcionistas.map((r) => (
+        <option key={r} value={r} />
+      ))}
+    </datalist>
+  );
+
+  return (
+    <Sheet abierto={abierto} onClose={onClose} titulo={editar ? 'Editar movimiento interno' : 'Cargar en la caja interna'} bloqueado={guardando}>
+      <form onSubmit={(e) => void enviar(e)} noValidate className="space-y-4">
+        <p className="flex items-start gap-2 rounded-xl bg-slate-100/80 px-3 py-2.5 text-sm text-slate-600">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>
+            Queda <b className="font-semibold">Privado</b>: solo lo ve el equipo del hotel hasta que lo declares en RolHer.
+          </span>
+        </p>
+
+        {!editar && (
+          <div role="radiogroup" aria-label="Qué vas a cargar" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+            {MODOS.map(({ v, label }) => {
+              const on = modo === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => cambiarModo(v)}
+                  className={`h-11 rounded-lg px-1 text-sm font-semibold leading-tight transition ${
+                    on ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {esCierre ? (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Fecha" htmlFor={id('c-fecha')} error={errC('fecha')} required>
+                <input
+                  id={id('c-fecha')}
+                  type="date"
+                  value={cierre.fecha}
+                  onChange={(e) => setC('fecha', e.target.value)}
+                  onBlur={() => tocar('c-fecha')}
+                  className={`input ${errC('fecha') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <Field label="Recepcionista" htmlFor={id('c-rec')} error={errC('recepcionista')}>
+                <input
+                  id={id('c-rec')}
+                  list={id('recepcionistas')}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  maxLength={40}
+                  placeholder="Quién cerró la caja"
+                  value={cierre.recepcionista}
+                  onChange={(e) => setC('recepcionista', e.target.value)}
+                  className="input"
+                />
+                {listaRecepcionistas}
+              </Field>
+            </div>
+            <TurnoRecepcionPicker value={cierre.turno} onChange={(v) => setC('turno', v)} error={errC('turno')} />
+            {duplicado && (
+              <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                Ya hay un cierre del turno {TURNO_RECEPCION_LABEL[cierre.turno as TurnoRecepcion].toLowerCase()} para esta fecha. Si es otro, guardalo igual.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Efectivo" htmlFor={id('c-ef')} error={errC('efectivo')}>
+                <input
+                  id={id('c-ef')}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="$ 0"
+                  value={cierre.efectivo}
+                  onChange={(e) => setC('efectivo', e.target.value)}
+                  onBlur={() => tocar('c-efectivo')}
+                  className={`input tabular-nums ${errC('efectivo') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <Field label="Tarjeta" htmlFor={id('c-ta')} error={errC('tarjeta')}>
+                <input
+                  id={id('c-ta')}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="$ 0"
+                  value={cierre.tarjeta}
+                  onChange={(e) => setC('tarjeta', e.target.value)}
+                  onBlur={() => tocar('c-tarjeta')}
+                  className={`input tabular-nums ${errC('tarjeta') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <Field label="Cantidad de turnos" htmlFor={id('c-cant')} error={errC('cantidad')}>
+                <input
+                  id={id('c-cant')}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Ej. 12"
+                  value={cierre.cantidad}
+                  onChange={(e) => setC('cantidad', e.target.value)}
+                  onBlur={() => tocar('c-cantidad')}
+                  className={`input tabular-nums ${errC('cantidad') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <div className="flex flex-col justify-end">
+                <p className="text-sm font-medium text-slate-700">Total del turno</p>
+                <p className="flex h-12 items-center text-xl font-semibold tabular-nums text-emerald-700" aria-live="polite">
+                  {formatMoneda(totalCierre)}
+                </p>
+              </div>
+            </div>
+            <Field label="Nota (opcional)" htmlFor={id('c-desc')} error={errC('descripcion')}>
+              <input
+                id={id('c-desc')}
+                maxLength={280}
+                placeholder="Ej. faltante de cambio"
+                value={cierre.descripcion}
+                onChange={(e) => setC('descripcion', e.target.value)}
+                className="input"
+              />
+            </Field>
+            <p className="text-xs text-slate-500">
+              Se guarda como dos movimientos (efectivo y tarjeta) para declararlos por separado y que concilien con cada caja.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Fecha" htmlFor={id('fecha')} error={errF('fecha')} required>
+                <input
+                  id={id('fecha')}
+                  type="date"
+                  value={form.fecha}
+                  onChange={(e) => setF('fecha', e.target.value)}
+                  onBlur={() => tocar('fecha')}
+                  className={`input ${errF('fecha') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <Field label="Monto" htmlFor={id('monto')} error={errF('monto')} required>
+                <input
+                  id={id('monto')}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Ej. 45.000"
+                  value={form.monto}
+                  onChange={(e) => setF('monto', e.target.value)}
+                  onBlur={() => tocar('monto')}
+                  className={`input tabular-nums ${errF('monto') ? 'input-error' : ''}`}
+                />
+              </Field>
+              <Field label="Categoría" htmlFor={id('categoria')} error={errF('categoria')} hint="Elegí una o escribí la tuya" required>
+                <input
+                  id={id('categoria')}
+                  list={id('cats')}
+                  autoComplete="off"
+                  maxLength={40}
+                  placeholder={form.tipo === 'INGRESO' ? 'Ej. Seña / reserva' : 'Ej. Lavandería'}
+                  value={form.categoria}
+                  onChange={(e) => setF('categoria', e.target.value)}
+                  onBlur={() => tocar('categoria')}
+                  className={`input ${errF('categoria') ? 'input-error' : ''}`}
+                />
+                <datalist id={id('cats')}>
+                  {sugerencias.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Medio de pago" htmlFor={id('medio')} required>
+                <select id={id('medio')} value={form.medio_pago} onChange={(e) => setF('medio_pago', e.target.value as MedioPago)} className="input">
+                  {MEDIOS_PAGO.map((m) => (
+                    <option key={m} value={m}>
+                      {MEDIO_PAGO_LABEL[m]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={form.tipo === 'EGRESO' ? 'Detalle' : 'Descripción (opcional)'} htmlFor={id('desc')} error={errF('descripcion')} className="sm:col-span-2">
+                <input
+                  id={id('desc')}
+                  maxLength={280}
+                  placeholder={form.tipo === 'EGRESO' ? 'Ej. nombre, proveedor o qué se compró' : 'Opcional'}
+                  value={form.descripcion}
+                  onChange={(e) => setF('descripcion', e.target.value)}
+                  onBlur={() => tocar('descripcion')}
+                  className="input"
+                />
+              </Field>
+            </div>
+
+            {/* Atajos de categoría: un toque en vez de tipear. */}
+            <div className="flex flex-wrap gap-2" aria-label="Categorías frecuentes">
+              {CATEGORIAS_HOTEL[form.tipo].slice(0, form.tipo === 'EGRESO' ? 6 : 4).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setF('categoria', c)}
+                  className={`chip ${form.categoria === c ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200/80 bg-white text-slate-600'}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            {form.tipo === 'INGRESO' && (editar?.turno_recepcion || editar?.recepcionista || modo === 'INGRESO') && (
+              <details className="rounded-xl border border-slate-200/80 bg-white/60 px-3" open={Boolean(editar?.turno_recepcion)}>
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-slate-700">Datos de recepción (opcional)</summary>
+                <div className="space-y-4 pb-3">
+                  <TurnoRecepcionPicker value={form.turno_recepcion} onChange={(v) => setF('turno_recepcion', v)} opcional />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field label="Recepcionista" htmlFor={id('rec')} error={errF('recepcionista')}>
+                      <input
+                        id={id('rec')}
+                        list={id('recepcionistas')}
+                        autoComplete="off"
+                        maxLength={40}
+                        value={form.recepcionista}
+                        onChange={(e) => setF('recepcionista', e.target.value)}
+                        className="input"
+                      />
+                      {listaRecepcionistas}
+                    </Field>
+                    <Field label="Cantidad de turnos" htmlFor={id('cant')} error={errF('cantidad_turnos')}>
+                      <input
+                        id={id('cant')}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={form.cantidad_turnos}
+                        onChange={(e) => setF('cantidad_turnos', e.target.value)}
+                        onBlur={() => tocar('cantidad_turnos')}
+                        className={`input tabular-nums ${errF('cantidad_turnos') ? 'input-error' : ''}`}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              </details>
+            )}
+          </>
+        )}
+
+        {errorServidor && msgError(errorServidor)}
+
+        <button type="submit" disabled={guardando} className="btn-primary w-full">
+          {guardando ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Save className="h-5 w-5" aria-hidden />}
+          {editar ? 'Guardar cambios' : esCierre ? `Guardar cierre${totalCierre > 0 ? ` · ${formatMoneda(totalCierre)}` : ''}` : 'Guardar en la caja interna'}
+        </button>
+      </form>
+    </Sheet>
+  );
+}

@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BookOpen, CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarClock, Car, Hotel, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
 import { cerrarSesion } from '@/lib/auth';
 import { RUTA_LOGIN } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
 import { Marca } from '@/components/Marca';
 import { Guia } from '@/components/guia/Guia';
+import { useAccesoHotel } from '@/lib/useAccesoHotel';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -18,6 +19,9 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/flota', label: 'Flota', icon: Car },
 ];
 
+/** Módulo privado: solo aparece para usuarios con rol hotel_admin (los datos igual los protege RLS). */
+const NAV_HOTEL = { href: '/hotel-interno', label: 'Hotel', icon: Hotel };
+
 const activo = (pathname: string, href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -26,6 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [saliendo, setSaliendo] = useState(false);
   const [guia, setGuia] = useState(false);
   const enLogin = pathname === RUTA_LOGIN;
+  const accesoHotel = useAccesoHotel(!enLogin);
+  const nav = accesoHotel ? [...NAV, NAV_HOTEL] : NAV;
 
   useEffect(() => {
     const sb = getSupabase();
@@ -55,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex shrink-0 items-center gap-1">
             <nav className="mr-1 hidden gap-1 sm:flex" aria-label="Principal">
-              {NAV.map(({ href, label, icon: Icon }) => {
+              {nav.map(({ href, label, icon: Icon }) => {
                 const on = activo(pathname, href);
                 return (
                   <Link
@@ -69,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <Icon className="h-4 w-4" aria-hidden />
                     {/* Entre 640 y 1024px solo íconos: entran las 5 secciones + Guía + Salir sin desbordar. */}
-                    <span className="sr-only lg:not-sr-only">{label}</span>
+                    <span className={nav.length > 5 ? 'sr-only xl:not-sr-only' : 'sr-only lg:not-sr-only'}>{label}</span>
                   </Link>
                 );
               })}
@@ -105,15 +111,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="glass safe-bottom fixed inset-x-0 bottom-0 z-30 border-t sm:hidden"
         aria-label="Principal"
       >
-        <ul className="grid grid-cols-5">
-          {NAV.map(({ href, label, icon: Icon }) => {
+        <ul className={`grid ${nav.length > 5 ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          {nav.map(({ href, label, icon: Icon }) => {
             const on = activo(pathname, href);
             return (
               <li key={href}>
                 <Link
                   href={href}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  className={`flex h-16 flex-col items-center justify-center gap-1 font-medium ${
+                    nav.length > 5 ? 'text-[10px] tracking-tight' : 'text-[11px]'
+                  } ${
                     on ? 'text-slate-900' : 'text-slate-400'
                   }`}
                 >

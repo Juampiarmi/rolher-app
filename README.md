@@ -12,12 +12,15 @@ PWA de gestión financiera y control de flota para las unidades de negocio **UBE
    ```
 2. Crear el esquema en Supabase: abrir **SQL Editor**, pegar `supabase/schema.sql` y ejecutar (es idempotente).
    Si la base ya existía, correr solo las migraciones pendientes de `supabase/migrations/` en orden
-   (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`, `004_categorias_traspasos.sql`). Todas son idempotentes.
+   (`002_auth_estructura_rentabilidad.sql`, `003_edicion_auditoria.sql`, `004_categorias_traspasos.sql`, `005_hotel_interno.sql`). Todas son idempotentes.
    Si ya habías corrido una versión anterior de la `004`, volvé a correrla: agrega "Retiro de socio" y sus reglas sin tocar datos.
 3. Auth (acceso solo por invitación):
    - **Authentication → Sign In / Providers**: desactivar **Allow new users to sign up**. Sin esto, cualquiera con la
      anon key podría registrarse por API aunque la app no tenga pantalla de registro.
    - **Authentication → Users → Add user → Create new user**: email + contraseña, con **Auto Confirm User** tildado.
+   - **Módulo interno del hotel:** dar acceso agregando el email (de un usuario ya creado) en la tabla `hotel_accesos`,
+     editando la lista `v_emails` de la `005` o con `insert into public.hotel_accesos (email) values ('persona@dominio.com');`.
+     Para quitarlo: `update public.hotel_accesos set activo = false where email = '…';`.
 4. Configurar credenciales:
    ```bash
    cp .env.example .env.local
@@ -42,6 +45,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 | `/carga`  | Gestionar categorías, movimiento entre cajas y carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
 | `/informe` | **Informe para el contador** (A4): resumen ejecutivo, comparativo por unidad, desglose por medio de pago, movimientos entre cajas y detalle cronológico. Se abre desde "Informes / Contador" (Dashboard o Movimientos) con período Este mes / Mes anterior / Rango y filtro de unidad; descarga PDF directa, impresión y Excel/CSV del período |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
+| `/hotel-interno` | **GEA Suites · Interno** (solo rol `hotel_admin`; el link "Hotel" no aparece para el resto). **Caja Interna:** cierres por turno de recepción (efectivo + tarjeta + cantidad de turnos + recepcionista), egresos y otros ingresos; totales del día y del mes, resumen mensual (por medio, promedio diario sobre días con carga, mejor y peor día, ranking de recepcionistas, egresos por categoría) y CSV. Cada fila es **Privada** hasta que se toca **Declarar en RolHer**. **Turnos Mucamas:** grilla semanal Lun–Dom (Mañana / Tarde / Doble / Franco / Libre), turnos habituales por mucama, copiar la semana anterior y texto listo para WhatsApp |
 | `/flota`  | **Buscador fijo** (patente sin importar espacios/guiones/mayúsculas, marca o modelo) con filtro por unidad, botón limpiar y contador "Mostrando X de Y". Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
 
 ## Reglas de negocio (aplicadas en UI **y** en la base)
@@ -61,13 +65,14 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 - **Informe:** resultado neto = ingresos − egresos operativos; "después de retiros" = resultado − retiros. El desglose por medio incluye los retiros (todo lo que salió por cada medio) para conciliar. Las ventas en cuotas figuran por el total de la venta (criterio devengado).
 - **Movimientos entre cajas:** tabla `traspasos` (Efectivo, Digital, Tarjeta). Solo cambian el saldo por medio de pago: no son ingresos ni egresos y la caja real total no cambia. Se crean o se eliminan (queda en `auditoria`).
 - **Elegir vehículo:** en Carga, Edición y Filtros se usa un selector con búsqueda (`VehiculoCombobox`) en vez del `<select>` nativo; la primera opción siempre es "Sin patente / General" (o "Todos los vehículos" en filtros) y la lista se acota a la unidad elegida. La búsqueda es pura y está en `lib/vehiculos.ts`.
+- **Hotel interno (privado):** las tablas `hotel_movimientos_internos`, `hotel_mucamas` y `hotel_turnos_mucamas` solo se leen y escriben si `es_hotel_admin()` es verdadero (RLS por email del JWT contra `hotel_accesos`, que la app no puede leer). No suman en ningún cálculo de RolHer ni pasan por `auditoria`. **Declarar en RolHer** llama a `hotel_declarar_movimiento()`: en una sola transacción inserta el movimiento oficial (unidad HOTEL, con las validaciones de siempre), guarda `rolher_movimiento_id` y bloquea la fila interna (no se puede declarar dos veces, editar ni borrar). Si se elimina el movimiento oficial, la fila vuelve a Privado. La categoría interna "Retiro socio" se declara como "Retiro de socio".
 - **Fechas:** strings `YYYY-MM-DD` en hora local, para evitar el corrimiento de un día por UTC.
 
 ## Estructura
 
 ```
 app/            Rutas (App Router), layout, manifest PWA, estilos globales
-components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/, informe/ y flota/
+components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/, informe/, flota/ y hotel/
 lib/
   types.ts        Modelo de dominio y constantes
   env.ts          Variables públicas, rutas y validación del destino post-login
@@ -82,6 +87,9 @@ lib/
   informePdf.ts   PDF A4 con jsPDF + jspdf-autotable (se cargan solo al descargar)
   informeDatos.ts Carga de datos y descarga del informe (PDF / CSV)
   vehiculos.ts    Búsqueda de vehículos (patente normalizada, marca, modelo) y contador
+  hotel.ts        Caja interna del hotel (cierres, totales, resumen mensual, CSV) y turnos de mucamas (semana, WhatsApp)
+  hotelData.ts    Acceso a datos del módulo interno del hotel y puente "Declarar en RolHer"
+  useAccesoHotel.ts ¿El usuario es hotel_admin? (decide si se muestra el link "Hotel")
   unidadesColor.ts Colores por unidad (gráficos y badges)
   almanaque.ts    Grilla mensual y totales por día del Almanaque
   useCategorias.ts Categorías compartidas con respaldo local
@@ -108,4 +116,5 @@ public/         Service worker e íconos
 - `middleware.ts` exige sesión válida en todas las rutas (valida el JWT con `getClaims`, no solo la existencia de la cookie) y redirige a `/login?next=…`. El destino de `next` solo acepta rutas internas.
 - La sesión vive en cookies (`@supabase/ssr`), se refresca en el middleware y "Salir" la cierra en el dispositivo.
 - Base: RLS en todas las tablas, políticas solo para `authenticated` y permisos de tabla revocados a `anon`.
+- Módulo del hotel: además de la sesión, RLS exige el rol `hotel_admin`; las columnas de declaración solo las escribe la función de la base (permisos por columna).
 - El service worker no precachea rutas protegidas ni guarda redirecciones; los datos de Supabase nunca se cachean.
