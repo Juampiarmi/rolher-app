@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, Loader2, Lock, Save } from 'lucide-react';
 import { Field } from '@/components/ui';
 import { UnidadSelect } from '@/components/UnidadSelect';
+import { VehiculoCombobox } from '@/components/VehiculoCombobox';
 import { formatMoneda } from '@/lib/format';
 import { useCategorias } from '@/lib/useCategorias';
 import {
@@ -19,7 +20,6 @@ import {
 } from '@/lib/types';
 import {
   admiteVehiculo,
-  mostrarPatente,
   movimientoDesdeForm,
   parseMonto,
   sinErrores,
@@ -78,6 +78,11 @@ export function MovimientoFormulario({
   const admiteCuotas = form.tipo === 'INGRESO' && form.medio_pago === 'TARJETA';
   const montoNum = parseMonto(form.monto);
   const vehiculoHabilitado = admiteVehiculo(form.tipo, form.unidad, form.categoria);
+  // Solo los vehículos de la unidad elegida (más el ya asignado, por si cambió de unidad).
+  const vehiculosUnidad = useMemo(
+    () => vehiculos.filter((v) => !form.unidad || v.unidad === form.unidad || v.id === form.vehiculo_id),
+    [vehiculos, form.unidad, form.vehiculo_id],
+  );
   const esRetiroSocio = form.tipo === 'EGRESO' && form.categoria === CATEGORIA_RETIRO;
   const { activas } = useCategorias();
   const categorias = useMemo(() => {
@@ -282,25 +287,18 @@ export function MovimientoFormulario({
           error={err('vehiculo_id')}
           className="sm:col-span-2"
         >
-          <select
+          <VehiculoCombobox
             id={id('vehiculo')}
             value={form.vehiculo_id}
-            onChange={(e) => {
-              set('vehiculo_id', e.target.value);
-              tocar('vehiculo_id');
-            }}
+            onChange={(v) => set('vehiculo_id', v)}
+            onBlur={() => tocar('vehiculo_id')}
+            vehiculos={vehiculosUnidad}
+            etiquetaVacia="Sin patente / General"
+            unidad={form.unidad || undefined}
             disabled={!vehiculoHabilitado || vehiculosCargando || Boolean(vehiculosError)}
-            className="input"
-          >
-            <option value="">Sin vehículo</option>
-            {vehiculos
-              .filter((v) => !form.unidad || v.unidad === form.unidad || v.id === form.vehiculo_id)
-              .map((v) => (
-                <option key={v.id} value={v.id}>
-                  {mostrarPatente(v.patente)} · {v.marca} {v.modelo}
-                </option>
-              ))}
-          </select>
+            invalido={Boolean(err('vehiculo_id'))}
+            describedBy={err('vehiculo_id') ? `${id('vehiculo')}-error` : undefined}
+          />
         </Field>
 
         <Field

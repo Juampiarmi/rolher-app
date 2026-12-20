@@ -85,6 +85,7 @@ const SECCIONES: Seccion[] = [
       <>En <b>Cuotas</b> ves todas las ventas en cuotas con un semáforo: <b>rojo</b> vencidas, <b>ámbar</b> vencen en 7 días, <b>verde</b> al día.</>,
       <>Cuando la tarjeta te liquida una cuota, tocá <b>Marcar cobrada</b>. Recién ahí esa plata suma a la caja real.</>,
       <>En <b>Flota</b> cada auto muestra alertas de <b>VTV</b>, <b>seguro</b> y <b>service</b> por vencer, y su resultado neto.</>,
+      <>Para encontrar un auto, escribí parte de la <b>patente</b> (sin importar espacios ni guiones: <b>ab123</b> encuentra AB 123 CD), la marca o el modelo. Lo mismo funciona al elegir la patente en Carga, al editar y en los filtros.</>,
     ],
   },
   {

@@ -5,7 +5,7 @@
  * - Rutas protegidas: nunca se precargan ni se cachean redirecciones al login
  *   (el middleware decide el acceso en cada navegación con red).
  */
-const CACHE = 'rolher-v4';
+const CACHE = 'rolher-v5';
 const PRECACHE = ['/login'];
 
 self.addEventListener('install', (event) => {

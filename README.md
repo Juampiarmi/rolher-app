@@ -42,7 +42,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 | `/carga`  | Gestionar categorías, movimiento entre cajas y carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
 | `/informe` | **Informe para el contador** (A4): resumen ejecutivo, comparativo por unidad, desglose por medio de pago, movimientos entre cajas y detalle cronológico. Se abre desde "Informes / Contador" (Dashboard o Movimientos) con período Este mes / Mes anterior / Rango y filtro de unidad; descarga PDF directa, impresión y Excel/CSV del período |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
-| `/flota`  | Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
+| `/flota`  | **Buscador fijo** (patente sin importar espacios/guiones/mayúsculas, marca o modelo) con filtro por unidad, botón limpiar y contador "Mostrando X de Y". Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
 
 ## Reglas de negocio (aplicadas en UI **y** en la base)
 
@@ -60,6 +60,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 - **Retiro de socio:** categoría de EGRESO obligatoria (no se puede archivar: trigger `fn_proteger_categorias_obligatorias`). Separa los retiros personales de los gastos del negocio: resta de la caja real, pero **no** cuenta como egreso operativo ni afecta el resultado, la participación por unidad, el top de egresos ni el gráfico de 6 meses; se informa aparte. Nunca lleva patente (CHECK `movimientos_retiro_sin_vehiculo`).
 - **Informe:** resultado neto = ingresos − egresos operativos; "después de retiros" = resultado − retiros. El desglose por medio incluye los retiros (todo lo que salió por cada medio) para conciliar. Las ventas en cuotas figuran por el total de la venta (criterio devengado).
 - **Movimientos entre cajas:** tabla `traspasos` (Efectivo, Digital, Tarjeta). Solo cambian el saldo por medio de pago: no son ingresos ni egresos y la caja real total no cambia. Se crean o se eliminan (queda en `auditoria`).
+- **Elegir vehículo:** en Carga, Edición y Filtros se usa un selector con búsqueda (`VehiculoCombobox`) en vez del `<select>` nativo; la primera opción siempre es "Sin patente / General" (o "Todos los vehículos" en filtros) y la lista se acota a la unidad elegida. La búsqueda es pura y está en `lib/vehiculos.ts`.
 - **Fechas:** strings `YYYY-MM-DD` en hora local, para evitar el corrimiento de un día por UTC.
 
 ## Estructura
@@ -80,6 +81,7 @@ lib/
   informe.ts      Cálculo puro del informe del contador (resumen, unidades, medios, detalle) y CSV
   informePdf.ts   PDF A4 con jsPDF + jspdf-autotable (se cargan solo al descargar)
   informeDatos.ts Carga de datos y descarga del informe (PDF / CSV)
+  vehiculos.ts    Búsqueda de vehículos (patente normalizada, marca, modelo) y contador
   unidadesColor.ts Colores por unidad (gráficos y badges)
   almanaque.ts    Grilla mensual y totales por día del Almanaque
   useCategorias.ts Categorías compartidas con respaldo local

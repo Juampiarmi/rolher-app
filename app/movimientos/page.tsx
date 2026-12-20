@@ -5,6 +5,7 @@ import { CalendarDays, Check, Download, FileText, List, Loader2, Search, Sliders
 import { Card, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { UnidadFiltro } from '@/components/UnidadFiltro';
+import { VehiculoCombobox } from '@/components/VehiculoCombobox';
 import { MovimientoItem } from '@/components/movimientos/MovimientoItem';
 import { MovimientoDetalle } from '@/components/movimientos/MovimientoDetalle';
 import { TipoFiltro } from '@/components/movimientos/TipoFiltro';
@@ -368,14 +369,14 @@ export default function MovimientosPage() {
                   </select>
                 </Field>
                 <Field label="Patente / vehículo" htmlFor="vehiculo">
-                  <select id="vehiculo" value={f.vehiculo} onChange={(e) => set('vehiculo', e.target.value)} className="input">
-                    <option value="">Todos los vehículos</option>
-                    {vehiculosOpciones.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {mostrarPatente(v.patente)} · {v.marca} {v.modelo}
-                      </option>
-                    ))}
-                  </select>
+                  <VehiculoCombobox
+                    id="vehiculo"
+                    value={f.vehiculo}
+                    onChange={(v) => set('vehiculo', v)}
+                    vehiculos={vehiculosOpciones}
+                    etiquetaVacia="Todos los vehículos"
+                    unidad={f.unidad || undefined}
+                  />
                 </Field>
               </div>
 
