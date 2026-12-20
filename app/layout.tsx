@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'RolHer', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  // Manifest estático (no app/manifest.ts) para que /hotel-interno pueda declarar el suyo (GEA Suites).
+  manifest: '/manifest.webmanifest',
 };
 
 export const viewport: Viewport = {

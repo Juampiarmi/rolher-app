@@ -48,5 +48,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Excluye assets estáticos, íconos, manifest y service worker.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:png|svg|ico|webp|jpg|jpeg)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:png|svg|ico|webp|jpg|jpeg|webmanifest)$).*)'],
 };

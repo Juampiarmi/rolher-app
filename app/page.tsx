@@ -46,6 +46,8 @@ import {
 import { formatMoneda, hoyISO, parseISODate } from '@/lib/format';
 import { useAsync } from '@/lib/useAsync';
 import { useUnidades } from '@/lib/useUnidades';
+import { useAccesoHotel } from '@/lib/useAccesoHotel';
+import { GeaAccesoRapido } from '@/components/hotel/GeaMarca';
 import type { Cuota, Movimiento, Result, Traspaso, Vehiculo } from '@/lib/types';
 
 interface DatosDashboard {
@@ -80,6 +82,7 @@ const mesLargo = (iso: string) =>
 const pct1 = (n: number) => `${(n * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
 
 export default function DashboardPage() {
+  const accesoHotel = useAccesoHotel();
   const [unidad, setUnidad] = useState('');
   const [periodo, setPeriodo] = useState<PeriodoDash>('MES');
   const [seleccionado, setSeleccionado] = useState<Movimiento | null>(null);
@@ -145,6 +148,8 @@ export default function DashboardPage() {
         </p>
       </div>
       <div className="print:hidden">
+      {/* Acceso rápido al módulo privado: solo para usuarios con rol hotel_admin (al resto no le cambia nada). */}
+      {accesoHotel && <GeaAccesoRapido />}
       <PageHeader
         title="Dashboard"
         subtitle="Caja real, resultado del período y rentabilidad por unidad"

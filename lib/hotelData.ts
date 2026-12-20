@@ -107,14 +107,27 @@ function errorTurnos(err: { message?: string; code?: string } | null | undefined
 // ---- Acceso ----------------------------------------------------------------
 
 /** true si el usuario tiene rol hotel_admin. Ante cualquier error, false (no muestra nada). */
-export async function fetchAccesoHotel(): Promise<boolean> {
+/**
+ * Estado del acceso al módulo interno:
+ * - `admin`: el email está en hotel_accesos.
+ * - `sin_acceso`: sesión válida pero el email no está en hotel_accesos.
+ * - `sin_migracion`: la base todavía no tiene la migración 005 (no existe es_hotel_admin).
+ * - `error`: no se pudo consultar (red, sin configuración).
+ */
+export type EstadoAccesoHotel = 'admin' | 'sin_acceso' | 'sin_migracion' | 'error';
+
+export async function fetchEstadoAccesoHotel(): Promise<EstadoAccesoHotel> {
   const sb = getSupabase();
-  if (!sb) return false;
+  if (!sb) return 'error';
   try {
     const { data, error: err } = await sb.rpc('es_hotel_admin');
-    return !err && data === true;
+    if (err) {
+      const sinFuncion = err.code === 'PGRST202' || err.code === '42883' || /could not find the function/i.test(err.message);
+      return sinFuncion ? 'sin_migracion' : 'error';
+    }
+    return data === true ? 'admin' : 'sin_acceso';
   } catch {
-    return false;
+    return 'error';
   }
 }
 

@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { CalendarDays, Lock, ShieldCheck, Wallet } from 'lucide-react';
-import { Card, EmptyState, LoadingState, PageHeader } from '@/components/ui';
+import { LoadingState } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { CajaInterna } from '@/components/hotel/CajaInterna';
 import { TurnosMucamas } from '@/components/hotel/TurnosMucamas';
-import { NOMBRE_HOTEL } from '@/lib/hotel';
-import { useAccesoHotel } from '@/lib/useAccesoHotel';
+import { GeaEncabezado } from '@/components/hotel/GeaMarca';
+import { SinAccesoHotel } from '@/components/hotel/SinAccesoHotel';
+import { useEstadoAccesoHotel } from '@/lib/useAccesoHotel';
 
 type Pestana = 'caja' | 'turnos';
 const PESTANAS: { v: Pestana; label: string; icon: typeof Wallet }[] = [
@@ -17,7 +17,7 @@ const PESTANAS: { v: Pestana; label: string; icon: typeof Wallet }[] = [
 ];
 
 export default function HotelInternoPage() {
-  const acceso = useAccesoHotel();
+  const acceso = useEstadoAccesoHotel();
   const [pestana, setPestana] = useState<Pestana>('caja');
 
   // La pestaña queda en la URL (?tab=turnos) para volver directo desde el celular.
@@ -34,31 +34,16 @@ export default function HotelInternoPage() {
 
   if (acceso === null) return <LoadingState texto="Verificando acceso…" />;
 
-  if (!acceso) {
-    // Sin rol hotel_admin no se muestra nada; aunque llamara a la API, RLS no devuelve datos.
-    return (
-      <Card className="mx-auto mt-6 max-w-lg">
-        <EmptyState
-          titulo="Sección privada"
-          texto="Este módulo es solo para el equipo del hotel. Si necesitás acceso, pedí que agreguen tu email en la configuración (hotel_accesos)."
-          action={
-            <Link href="/" className="btn-secondary">
-              Volver al Dashboard
-            </Link>
-          }
-        />
-      </Card>
-    );
-  }
+  // Sin rol hotel_admin no se muestra ningún dato; aunque llamara a la API, RLS no devuelve nada.
+  if (acceso !== 'admin') return <SinAccesoHotel estado={acceso} />;
 
   return (
     <>
-      <PageHeader
-        title={`${NOMBRE_HOTEL} · Interno`}
-        subtitle="Caja diaria y turnos del hotel. Privado: no suma en RolHer hasta que lo declares."
-        action={
-          <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900/5 px-3 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-900/10">
-            <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden /> Acceso privado · hotel_admin
+      <GeaEncabezado
+        subtitulo="Caja diaria y turnos del hotel. Privado: no suma en RolHer hasta que lo declares."
+        accion={
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/70 px-3 text-xs font-semibold text-stone-700 ring-1 ring-inset ring-[#D8CDBE]">
+            <ShieldCheck className="h-4 w-4 text-[#2D2C2A]" aria-hidden /> Acceso privado · hotel_admin
           </span>
         }
       />
@@ -77,7 +62,7 @@ export default function HotelInternoPage() {
               aria-controls={`panel-${v}`}
               onClick={() => elegir(v)}
               className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition sm:text-base ${
-                on ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
+                on ? 'bg-[#2D2C2A] text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden />

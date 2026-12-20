@@ -45,7 +45,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 | `/carga`  | Gestionar categorías, movimiento entre cajas y carga rápida de ingresos/egresos. "Guardar" queda bloqueado hasta que unidad, fecha, categoría y monto > 0 sean válidos |
 | `/informe` | **Informe para el contador** (A4): resumen ejecutivo, comparativo por unidad, desglose por medio de pago, movimientos entre cajas y detalle cronológico. Se abre desde "Informes / Contador" (Dashboard o Movimientos) con período Este mes / Mes anterior / Rango y filtro de unidad; descarga PDF directa, impresión y Excel/CSV del período |
 | `/cuotas` | Semáforo (vencidas / vencen en 7 días / al día / cobradas) y proyección de cobro a 30 y 60 días |
-| `/hotel-interno` | **GEA Suites · Interno** (solo rol `hotel_admin`; el link "Hotel" no aparece para el resto). **Caja Interna:** cierres por turno de recepción (efectivo + tarjeta + cantidad de turnos + recepcionista), egresos y otros ingresos; totales del día y del mes, resumen mensual (por medio, promedio diario sobre días con carga, mejor y peor día, ranking de recepcionistas, egresos por categoría) y CSV. Cada fila es **Privada** hasta que se toca **Declarar en RolHer**. **Turnos Mucamas:** grilla semanal Lun–Dom con los turnos del cuadro (Mañana 07–15, Tarde 15–23, Tarde-noche 17–01, Noche 23–07, Doble, Franco), separada en **Plantel fijo** y **Refuerzos**. **Generar semana** arma la grilla en un toque con las mucamas elegidas: un titular por turno que rota respecto de la semana anterior, un franco escalonado de lunes a jueves, la franquera cubre francos y refuerzos, y el domingo no hay turno 15–23 (la tarde-noche lleva dos). Días con **refuerzo** (turno y cupos) y quién lo cubre. Al tocar un casillero: cambiar turno, **Ausente / Suspendida** o **Reemplazar por…** otra mucama en un toque. Turnos habituales, copiar la semana anterior y texto para WhatsApp (por día o por mucama, con plantel fijo y refuerzos separados y los reemplazos indicados) |
+| `/hotel-interno` | **GEA Suites · Interno** (solo rol `hotel_admin`; el link "Hotel" no aparece para el resto). Tiene identidad propia (isotipo GEA en beige, grafito y rosa `#FF3385`, en el encabezado y en el menú) y su propio título, ícono y manifest: si se guarda un acceso directo desde esta pantalla, en el celular aparece como **GEA Suites** y abre directo acá. Quien tiene `hotel_admin` ve además un acceso rápido arriba del Dashboard. Si alguien entra sin estar en `hotel_accesos`, ve qué paso falta en Supabase (con la instrucción lista para copiar). **Caja Interna:** cierres por turno de recepción (efectivo + tarjeta + cantidad de turnos + recepcionista), egresos y otros ingresos; totales del día y del mes, resumen mensual (por medio, promedio diario sobre días con carga, mejor y peor día, ranking de recepcionistas, egresos por categoría) y CSV. Cada fila es **Privada** hasta que se toca **Declarar en RolHer**. **Turnos Mucamas:** grilla semanal Lun–Dom con los turnos del cuadro (Mañana 07–15, Tarde 15–23, Tarde-noche 17–01, Noche 23–07, Doble, Franco), separada en **Plantel fijo** y **Refuerzos**. **Generar semana** arma la grilla en un toque con las mucamas elegidas: un titular por turno que rota respecto de la semana anterior, un franco escalonado de lunes a jueves, la franquera cubre francos y refuerzos, y el domingo no hay turno 15–23 (la tarde-noche lleva dos). Días con **refuerzo** (turno y cupos) y quién lo cubre. Al tocar un casillero: cambiar turno, **Ausente / Suspendida** o **Reemplazar por…** otra mucama en un toque. Turnos habituales, copiar la semana anterior y texto para WhatsApp (por día o por mucama, con plantel fijo y refuerzos separados y los reemplazos indicados) |
 | `/flota`  | **Buscador fijo** (patente sin importar espacios/guiones/mayúsculas, marca o modelo) con filtro por unidad, botón limpiar y contador "Mostrando X de Y". Ficha por patente con ingresos, gastos y **resultado neto**, alertas de VTV, seguro y service, y alta de vehículos en vivo (Realtime) |
 
 ## Reglas de negocio (aplicadas en UI **y** en la base)
@@ -71,7 +71,7 @@ Sin credenciales la app compila igual, pero todas las rutas redirigen a `/login`
 ## Estructura
 
 ```
-app/            Rutas (App Router), layout, manifest PWA, estilos globales
+app/            Rutas (App Router), layouts y estilos globales
 components/     UI compartida (AppShell, Marca, Sheet, estados), dashboard/, movimientos/, cajas/, categorias/, guia/, informe/, flota/ y hotel/
 lib/
   types.ts        Modelo de dominio y constantes
@@ -90,7 +90,7 @@ lib/
   hotel.ts        Caja interna del hotel (cierres, totales, resumen mensual, CSV)
   hotelTurnos.ts  Turnos de mucamas: catálogo de turnos, cobertura, reemplazos, generador de semana y texto de WhatsApp
   hotelData.ts    Acceso a datos del módulo interno del hotel y puente "Declarar en RolHer"
-  useAccesoHotel.ts ¿El usuario es hotel_admin? (decide si se muestra el link "Hotel")
+  useAccesoHotel.ts Estado del acceso al hotel (admin / sin acceso / sin migración): link "Hotel", acceso rápido y aviso
   unidadesColor.ts Colores por unidad (gráficos y badges)
   almanaque.ts    Grilla mensual y totales por día del Almanaque
   useCategorias.ts Categorías compartidas con respaldo local
@@ -99,7 +99,7 @@ lib/
 supabase/schema.sql  Esquema completo: tablas, restricciones, índices, trigger, RLS y Realtime
 supabase/migrations/ Cambios incrementales para bases ya creadas
 middleware.ts   Guard de autenticación
-public/         Service worker e íconos
+public/         Service worker, manifest e íconos (RolHer en la raíz, GEA Suites en public/gea/)
 ```
 
 ## Convenciones de UI

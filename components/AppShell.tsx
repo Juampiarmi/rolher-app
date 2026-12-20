@@ -2,16 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
-import { BookOpen, CalendarClock, Car, Hotel, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { BookOpen, CalendarClock, Car, LayoutDashboard, ListChecks, Loader2, LogOut, PlusCircle } from 'lucide-react';
 import { cerrarSesion } from '@/lib/auth';
 import { RUTA_LOGIN } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
 import { Marca } from '@/components/Marca';
 import { Guia } from '@/components/guia/Guia';
+import { GeaIcono, GeaMarca } from '@/components/hotel/GeaMarca';
 import { useAccesoHotel } from '@/lib/useAccesoHotel';
 
-const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+type IconoNav = ComponentType<{ className?: string; strokeWidth?: number | string }>;
+
+const NAV: { href: string; label: string; icon: IconoNav }[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/movimientos', label: 'Movimientos', icon: ListChecks },
   { href: '/carga', label: 'Carga', icon: PlusCircle },
@@ -20,7 +23,8 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
 ];
 
 /** Módulo privado: solo aparece para usuarios con rol hotel_admin (los datos igual los protege RLS). */
-const NAV_HOTEL = { href: '/hotel-interno', label: 'Hotel', icon: Hotel };
+const NAV_HOTEL = { href: '/hotel-interno', label: 'Hotel', icon: GeaIcono };
+const RUTA_HOTEL = '/hotel-interno';
 
 const activo = (pathname: string, href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -32,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const enLogin = pathname === RUTA_LOGIN;
   const accesoHotel = useAccesoHotel(!enLogin);
   const nav = accesoHotel ? [...NAV, NAV_HOTEL] : NAV;
+  const enHotel = pathname.startsWith(RUTA_HOTEL);
 
   useEffect(() => {
     const sb = getSupabase();
@@ -56,9 +61,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header data-app-chrome className="glass sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex min-h-[44px] min-w-0 items-center rounded-lg" aria-label="RolHer · Gestión Financiera & Flota, ir al Dashboard">
-            <Marca />
-          </Link>
+          {/* En el módulo del hotel el encabezado muestra la marca GEA Suites (se distingue de RolHer al instante). */}
+          {enHotel ? (
+            <Link href={RUTA_HOTEL} className="flex min-h-[44px] min-w-0 items-center rounded-lg" aria-label="GEA Suites · Sistema interno">
+              <GeaMarca />
+            </Link>
+          ) : (
+            <Link href="/" className="flex min-h-[44px] min-w-0 items-center rounded-lg" aria-label="RolHer · Gestión Financiera & Flota, ir al Dashboard">
+              <Marca />
+            </Link>
+          )}
           <div className="flex shrink-0 items-center gap-1">
             <nav className="mr-1 hidden gap-1 sm:flex" aria-label="Principal">
               {nav.map(({ href, label, icon: Icon }) => {
