@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, ChevronLeft, ChevronRight, Download, Lock, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { BadgeCheck, ChevronLeft, ChevronRight, Download, FileUp, Lock, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
+import { ImportarSheet } from '@/components/hotel/ImportarSheet';
 import { eliminarMovimientoInterno, fetchMovimientosInternos } from '@/lib/hotelData';
 import { cajaACsv, porDia, resumenMes, totalesCaja, TURNO_RECEPCION_LABEL, type MovimientoInterno, type ResumenMes, type TotalesCaja } from '@/lib/hotel';
 import { claveMes, formatFecha, formatMoneda, hoyISO, sumarDias } from '@/lib/format';
@@ -146,6 +147,7 @@ export function CajaInterna() {
   const [form, setForm] = useState<{ abierto: boolean; editar: MovimientoInterno | null }>({ abierto: false, editar: null });
   const [declarar, setDeclarar] = useState<MovimientoInterno | null>(null);
   const [borrando, setBorrando] = useState<string | null>(null);
+  const [importar, setImportar] = useState(false);
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'error'; texto: string } | null>(null);
 
   const cargar = useCallback(() => {
@@ -231,10 +233,13 @@ export function CajaInterna() {
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <button type="button" onClick={() => void exportar()} disabled={!movs.length} className="btn-secondary px-4 text-sm sm:text-base">
-            <Download className="h-5 w-5" aria-hidden /> Exportar CSV
+          <button type="button" onClick={() => setImportar(true)} className="btn-secondary px-3 text-sm sm:px-4 sm:text-base">
+            <FileUp className="h-5 w-5 shrink-0" aria-hidden /> Importar Excel / CSV
           </button>
-          <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary px-4 text-sm sm:text-base">
+          <button type="button" onClick={() => void exportar()} disabled={!movs.length} className="btn-secondary px-3 text-sm sm:px-4 sm:text-base">
+            <Download className="h-5 w-5 shrink-0" aria-hidden /> Exportar CSV
+          </button>
+          <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary col-span-2 px-4 text-sm sm:text-base">
             <Plus className="h-5 w-5" aria-hidden /> Cargar
           </button>
         </div>
@@ -436,6 +441,17 @@ export function CajaInterna() {
         existentes={movs}
         onClose={() => setForm({ abierto: false, editar: null })}
         onGuardado={reemplazar}
+      />
+      <ImportarSheet
+        abierto={importar}
+        onClose={() => setImportar(false)}
+        onImportado={(cantidad, desde) => {
+          setImportar(false);
+          // Se muestra el mes importado (si ya era el actual, se vuelve a pedir).
+          if (desde && claveMes(desde) !== mes) setMes(claveMes(desde));
+          else void recargar();
+          setAviso({ tono: 'ok', texto: `Importados ${cantidad} movimientos como Privado. Revisalos y declaralos cuando quieras.` });
+        }}
       />
       <DeclararSheet
         mov={declarar}

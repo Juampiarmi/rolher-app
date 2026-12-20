@@ -170,6 +170,24 @@ export async function guardarCierre(filas: NuevoMovimientoInterno[]): Promise<Re
   return { data: (data ?? []).map((x) => mapInterno(x as Row)), error: null };
 }
 
+/** Máximo de filas por importación (una planilla mensual son ~150). */
+export const IMPORTACION_MAXIMA = 3000;
+
+/**
+ * Importación de la planilla: inserta todas las filas en un solo pedido, así se guarda todo o
+ * nada (si una fila falla, no queda media planilla cargada). Entran como Privado.
+ */
+export async function importarMovimientosInternos(filas: NuevoMovimientoInterno[]): Promise<Result<number>> {
+  if (!filas.length) return { data: null, error: 'No hay movimientos nuevos para importar.' };
+  if (filas.length > IMPORTACION_MAXIMA) return { data: null, error: `Son demasiadas filas (${filas.length}); el máximo es ${IMPORTACION_MAXIMA}.` };
+  if (filas.some((f) => !(f.monto > 0))) return { data: null, error: 'Hay filas con monto inválido.' };
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err, count } = await sb.from('hotel_movimientos_internos').insert(filas, { count: 'exact' });
+  if (err) return { data: null, error: error(err) };
+  return { data: count ?? filas.length, error: null };
+}
+
 export async function eliminarMovimientoInterno(id: string): Promise<Result<true>> {
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
