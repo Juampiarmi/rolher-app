@@ -10,21 +10,25 @@ import {
   DIAS_LARGOS,
   normalizarNombreMucama,
   OPCIONES_TURNO,
+  PLANTEL_LABEL,
   SEMANA_LIBRE,
   TURNO_CLASES,
+  TURNO_HORARIO,
   TURNO_INICIAL,
   TURNO_LABEL,
+  TURNOS,
   validarNombreMucama,
   type Mucama,
+  type Plantel,
   type TurnoCelda,
-} from '@/lib/hotel';
+} from '@/lib/hotelTurnos';
 
 /** Patrón habitual en 7 pastillas (L M M J V S D). */
 export function PatronSemana({ semana }: { semana: readonly TurnoCelda[] }) {
   return (
     <span className="flex gap-1" aria-label={semana.map((t, i) => `${DIAS_LARGOS[i]}: ${TURNO_LABEL[t]}`).join(', ')}>
       {semana.map((t, i) => (
-        <span key={i} className={`grid h-6 w-6 place-items-center rounded-md border text-[11px] font-semibold ${TURNO_CLASES[t]}`} aria-hidden>
+        <span key={i} className={`grid h-6 w-6 place-items-center rounded-md border text-[10px] font-semibold ${TURNO_CLASES[t]}`} aria-hidden>
           {t === 'LIBRE' ? DIAS_INICIAL[i] : TURNO_INICIAL[t]}
         </span>
       ))}
@@ -48,6 +52,7 @@ export function MucamasSheet({
   const [editando, setEditando] = useState<Mucama | 'nueva' | null>(null);
   const [nombre, setNombre] = useState('');
   const [semana, setSemana] = useState<TurnoCelda[]>(SEMANA_LIBRE);
+  const [plantel, setPlantel] = useState<Plantel>('FIJO');
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +70,7 @@ export function MucamasSheet({
     setEditando(m);
     setNombre(m === 'nueva' ? '' : m.nombre);
     setSemana(m === 'nueva' ? [...SEMANA_LIBRE] : [...m.semana_habitual]);
+    setPlantel(m === 'nueva' ? 'FIJO' : m.plantel);
     setTocado(false);
     setError(null);
     setAviso(null);
@@ -79,7 +85,7 @@ export function MucamasSheet({
     if (errorNombre || guardando || !editando) return;
     setGuardando(true);
     setError(null);
-    const res = await guardarMucama({ nombre: normalizarNombreMucama(nombre), semana_habitual: semana }, idPropio);
+    const res = await guardarMucama({ nombre: normalizarNombreMucama(nombre), semana_habitual: semana, plantel }, idPropio);
     setGuardando(false);
     if (res.error !== null) return setError(res.error);
     onCambio(res.data);
@@ -89,7 +95,7 @@ export function MucamasSheet({
 
   async function archivar(m: Mucama, activa: boolean) {
     setError(null);
-    const res = await guardarMucama({ nombre: m.nombre, semana_habitual: m.semana_habitual, activa }, m.id);
+    const res = await guardarMucama({ nombre: m.nombre, semana_habitual: m.semana_habitual, plantel: m.plantel, activa }, m.id);
     if (res.error !== null) return setError(res.error);
     onCambio(res.data);
     setAviso(activa ? `${m.nombre} vuelve a la grilla.` : `${m.nombre} archivada: sale de la grilla, sus turnos anteriores se conservan.`);
@@ -116,6 +122,28 @@ export function MucamasSheet({
             />
           </Field>
           <fieldset>
+            <legend className="label">Plantel</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plantel">
+              {(['FIJO', 'REFUERZO'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={plantel === p}
+                  onClick={() => setPlantel(p)}
+                  className={`h-12 rounded-xl border text-base font-semibold transition ${
+                    plantel === p ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {p === 'FIJO' ? 'Plantel fijo' : 'Refuerzo'}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-sm text-slate-500">
+              {plantel === 'FIJO' ? 'Entra en la rotación semanal de turnos y francos.' : 'Eventual: se usa para cubrir refuerzos y reemplazos.'}
+            </p>
+          </fieldset>
+          <fieldset>
             <legend className="label">Turnos habituales</legend>
             <p className="-mt-1 mb-3 text-sm text-slate-500">Sirven para rellenar la semana con un toque. Siempre se pueden cambiar día por día.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -132,7 +160,7 @@ export function MucamasSheet({
                   >
                     {OPCIONES_TURNO.map((t) => (
                       <option key={t} value={t}>
-                        {t === 'LIBRE' ? 'Libre / sin asignar' : TURNO_LABEL[t]}
+                        {t === 'LIBRE' ? 'Libre / sin asignar' : t === 'FRANCO' ? 'Franco' : `${TURNO_LABEL[t]} (${TURNO_HORARIO[t]})`}
                       </option>
                     ))}
                   </select>
@@ -171,24 +199,33 @@ export function MucamasSheet({
             <UserPlus className="h-5 w-5" aria-hidden /> Agregar mucama
           </button>
           {activas.length === 0 && <p className="py-4 text-center text-sm text-slate-500">Todavía no hay mucamas cargadas.</p>}
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white">
-            {activas.map((m) => (
-              <li key={m.id} className="flex items-center gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-slate-900">{m.nombre}</p>
-                  <div className="mt-1">
-                    <PatronSemana semana={m.semana_habitual} />
-                  </div>
-                </div>
-                <button type="button" onClick={() => abrirForm(m)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label={`Editar ${m.nombre}`}>
-                  <Pencil className="h-4 w-4" aria-hidden />
-                </button>
-                <button type="button" onClick={() => void archivar(m, false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label={`Archivar ${m.nombre}`}>
-                  <Archive className="h-4 w-4" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
+          {(['FIJO', 'REFUERZO'] as const).map((p) =>
+            activas.some((m) => m.plantel === p) ? (
+              <section key={p} aria-label={PLANTEL_LABEL[p]}>
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{PLANTEL_LABEL[p]}</p>
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white">
+                  {activas
+                    .filter((m) => m.plantel === p)
+                    .map((m) => (
+                      <li key={m.id} className="flex items-center gap-2 px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-slate-900">{m.nombre}</p>
+                          <div className="mt-1">
+                            <PatronSemana semana={m.semana_habitual} />
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => abrirForm(m)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label={`Editar ${m.nombre}`}>
+                          <Pencil className="h-4 w-4" aria-hidden />
+                        </button>
+                        <button type="button" onClick={() => void archivar(m, false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label={`Archivar ${m.nombre}`}>
+                          <Archive className="h-4 w-4" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            ) : null,
+          )}
           {archivadas.length > 0 && (
             <details className="rounded-xl border border-slate-200/80 bg-white/60">
               <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-slate-600">
@@ -208,7 +245,7 @@ export function MucamasSheet({
           )}
           <p className="text-xs text-slate-500">
             Referencias:{' '}
-            {(['MANANA', 'TARDE', 'DOBLE', 'FRANCO'] as const).map((t) => `${TURNO_INICIAL[t]} = ${TURNO_LABEL[t]}`).join(' · ')}
+            {TURNOS.map((t) => `${TURNO_INICIAL[t]} = ${TURNO_LABEL[t]}`).join(' · ')}
           </p>
         </div>
       )}

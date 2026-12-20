@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
-import { textoWhatsapp, type ModoWhatsapp, type Mucama, type Turno } from '@/lib/hotel';
+import { textoWhatsapp, type DiaRefuerzo, type ModoWhatsapp, type Mucama, type TurnoAsignado } from '@/lib/hotelTurnos';
 
 async function copiar(texto: string): Promise<boolean> {
   try {
@@ -30,17 +30,19 @@ export function WhatsappSheet({
   lunes,
   mucamas,
   turnos,
+  refuerzos,
   onClose,
 }: {
   abierto: boolean;
   lunes: string;
   mucamas: readonly Mucama[];
-  turnos: Map<string, Turno>;
+  turnos: Map<string, TurnoAsignado>;
+  refuerzos: readonly DiaRefuerzo[];
   onClose: () => void;
 }) {
   const [modo, setModo] = useState<ModoWhatsapp>('DIA');
   const [copiado, setCopiado] = useState<boolean | null>(null);
-  const texto = useMemo(() => textoWhatsapp(lunes, mucamas, turnos, modo), [lunes, mucamas, turnos, modo]);
+  const texto = useMemo(() => textoWhatsapp(lunes, mucamas, turnos, modo, refuerzos), [lunes, mucamas, turnos, modo, refuerzos]);
 
   useEffect(() => setCopiado(null), [texto, abierto]);
 

@@ -6,17 +6,19 @@
 import { getSupabase, MENSAJE_SIN_CONFIG } from './supabase';
 import { mensajeError } from './data';
 import type { MedioPago, Result, TipoMovimiento } from './types';
+import { esTurnoRecepcion, type MovimientoInterno, type NuevoMovimientoInterno } from './hotel';
 import {
+  esEstadoTurno,
+  esTurno,
   esTurnoCelda,
-  esTurnoRecepcion,
+  esTurnoOperativo,
   SEMANA_LIBRE,
+  type DiaRefuerzo,
+  type MotivoAusencia,
   type Mucama,
-  type MovimientoInterno,
-  type NuevoMovimientoInterno,
-  type Turno,
   type TurnoAsignado,
   type TurnoCelda,
-} from './hotel';
+} from './hotelTurnos';
 
 type Row = Record<string, unknown>;
 
@@ -68,11 +70,39 @@ function mapMucama(r: Row): Mucama {
     nombre: str(r.nombre),
     activa: r.activa !== false,
     orden: num(r.orden ?? 100),
+    plantel: r.plantel === 'REFUERZO' ? 'REFUERZO' : 'FIJO',
     semana_habitual: SEMANA_LIBRE.map((_, i) => (esTurnoCelda(sem[i]) ? (sem[i] as TurnoCelda) : 'LIBRE')),
   };
 }
 
-const mapTurno = (r: Row): TurnoAsignado => ({ mucama_id: str(r.mucama_id), fecha: str(r.fecha), turno: str(r.turno) as Turno });
+const mapTurno = (r: Row): TurnoAsignado => ({
+  mucama_id: str(r.mucama_id),
+  fecha: str(r.fecha),
+  turno: esTurno(r.turno) ? r.turno : 'FRANCO',
+  refuerzo: r.refuerzo === true,
+  estado: esEstadoTurno(r.estado) ? r.estado : 'ASIGNADO',
+  reemplaza_a: strONull(r.reemplaza_a),
+});
+
+const mapRefuerzo = (r: Row): DiaRefuerzo => ({
+  fecha: str(r.fecha),
+  turno: esTurnoOperativo(r.turno) ? r.turno : 'NOCHE',
+  cupos: Math.max(1, num(r.cupos)),
+});
+
+const SIN_MIGRACION_TURNOS =
+  'Falta actualizar los turnos del hotel en Supabase: corré la migración supabase/migrations/006_hotel_turnos_refuerzos.sql.';
+
+/** Errores de turnos: si faltan las columnas o funciones nuevas, pide la migración 006. */
+function errorTurnos(err: { message?: string; code?: string } | null | undefined): string {
+  const m = err?.message ?? '';
+  if (
+    ['42703', 'PGRST204', 'PGRST202', 'PGRST205', '42P01'].includes(err?.code ?? '') ||
+    /column .* does not exist|could not find the .*(column|function|table)/i.test(m)
+  )
+    return SIN_MIGRACION_TURNOS;
+  return error(err);
+}
 
 // ---- Acceso ----------------------------------------------------------------
 
@@ -161,12 +191,12 @@ export async function fetchMucamas(): Promise<Result<Mucama[]>> {
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
   const { data, error: err } = await sb.from('hotel_mucamas').select('*').order('orden').order('nombre');
-  if (err) return { data: null, error: error(err) };
+  if (err) return { data: null, error: errorTurnos(err) };
   return { data: (data ?? []).map(mapMucama), error: null };
 }
 
 export async function guardarMucama(
-  m: Pick<Mucama, 'nombre' | 'semana_habitual'> & Partial<Pick<Mucama, 'activa' | 'orden'>>,
+  m: Pick<Mucama, 'nombre' | 'semana_habitual' | 'plantel'> & Partial<Pick<Mucama, 'activa' | 'orden'>>,
   id?: string,
 ): Promise<Result<Mucama>> {
   const sb = getSupabase();
@@ -175,28 +205,39 @@ export async function guardarMucama(
     ? sb.from('hotel_mucamas').update(m).eq('id', id).select('*').maybeSingle()
     : sb.from('hotel_mucamas').insert(m).select('*').single();
   const { data, error: err } = await q;
-  if (err) return { data: null, error: err.code === '23505' ? 'Ya hay una mucama con ese nombre.' : error(err) };
+  if (err) return { data: null, error: err.code === '23505' ? 'Ya hay una mucama con ese nombre.' : errorTurnos(err) };
   if (!data) return { data: null, error: 'La mucama ya no existe.' };
   return { data: mapMucama(data as Row), error: null };
 }
 
+const COLUMNAS_TURNO = 'mucama_id, fecha, turno, refuerzo, estado, reemplaza_a';
+
 export async function fetchTurnos(desde: string, hasta: string): Promise<Result<TurnoAsignado[]>> {
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
-  const { data, error: err } = await sb.from('hotel_turnos_mucamas').select('mucama_id, fecha, turno').gte('fecha', desde).lte('fecha', hasta);
-  if (err) return { data: null, error: error(err) };
-  return { data: (data ?? []).map(mapTurno), error: null };
+  const { data, error: err } = await sb.from('hotel_turnos_mucamas').select(COLUMNAS_TURNO).gte('fecha', desde).lte('fecha', hasta);
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: (data ?? []).map((r) => mapTurno(r as Row)), error: null };
 }
 
+const filaTurno = (t: TurnoAsignado) => ({
+  mucama_id: t.mucama_id,
+  fecha: t.fecha,
+  turno: t.turno,
+  refuerzo: t.refuerzo,
+  estado: t.estado,
+  reemplaza_a: t.reemplaza_a,
+});
+
 /** Asigna (o borra, si es LIBRE) el turno de una mucama en un día. */
-export async function guardarTurno(mucamaId: string, fecha: string, turno: TurnoCelda): Promise<Result<true>> {
+export async function guardarTurno(t: TurnoAsignado | { mucama_id: string; fecha: string; turno: 'LIBRE' }): Promise<Result<true>> {
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
   const { error: err } =
-    turno === 'LIBRE'
-      ? await sb.from('hotel_turnos_mucamas').delete().eq('mucama_id', mucamaId).eq('fecha', fecha)
-      : await sb.from('hotel_turnos_mucamas').upsert({ mucama_id: mucamaId, fecha, turno }, { onConflict: 'mucama_id,fecha' });
-  if (err) return { data: null, error: error(err) };
+    t.turno === 'LIBRE'
+      ? await sb.from('hotel_turnos_mucamas').delete().eq('mucama_id', t.mucama_id).eq('fecha', t.fecha)
+      : await sb.from('hotel_turnos_mucamas').upsert(filaTurno(t as TurnoAsignado), { onConflict: 'mucama_id,fecha' });
+  if (err) return { data: null, error: errorTurnos(err) };
   return { data: true, error: null };
 }
 
@@ -205,7 +246,71 @@ export async function guardarTurnos(turnos: TurnoAsignado[]): Promise<Result<tru
   if (!turnos.length) return { data: true, error: null };
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
-  const { error: err } = await sb.from('hotel_turnos_mucamas').upsert(turnos, { onConflict: 'mucama_id,fecha' });
-  if (err) return { data: null, error: error(err) };
+  const { error: err } = await sb.from('hotel_turnos_mucamas').upsert(turnos.map(filaTurno), { onConflict: 'mucama_id,fecha' });
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: true, error: null };
+}
+
+/** Marca una ausencia o suspensión sin reemplazo. */
+export async function marcarAusencia(mucamaId: string, fecha: string, motivo: MotivoAusencia): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = await sb.from('hotel_turnos_mucamas').update({ estado: motivo }).eq('mucama_id', mucamaId).eq('fecha', fecha);
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: true, error: null };
+}
+
+/** Ausencia + reemplazo en una sola operación (función de la base, atómica). */
+export async function reemplazarTurno(mucamaId: string, fecha: string, reemplazoId: string, motivo: MotivoAusencia): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = await sb.rpc('hotel_reemplazar_turno', {
+    p_mucama_id: mucamaId,
+    p_fecha: fecha,
+    p_reemplazo_id: reemplazoId,
+    p_motivo: motivo,
+  });
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: true, error: null };
+}
+
+/** Vuelve a dejar el turno asignado y quita el reemplazo, si lo había. */
+export async function quitarAusencia(mucamaId: string, fecha: string): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = await sb.rpc('hotel_quitar_ausencia', { p_mucama_id: mucamaId, p_fecha: fecha });
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: true, error: null };
+}
+
+export async function fetchRefuerzos(desde: string, hasta: string): Promise<Result<DiaRefuerzo[]>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { data, error: err } = await sb.from('hotel_refuerzos').select('fecha, turno, cupos').gte('fecha', desde).lte('fecha', hasta);
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: (data ?? []).map((r) => mapRefuerzo(r as Row)), error: null };
+}
+
+/** Marca (o actualiza) un día con refuerzo; con `null` lo quita. */
+export async function guardarRefuerzo(fecha: string, dia: Omit<DiaRefuerzo, 'fecha'> | null): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = dia
+    ? await sb.from('hotel_refuerzos').upsert({ fecha, turno: dia.turno, cupos: dia.cupos }, { onConflict: 'fecha' })
+    : await sb.from('hotel_refuerzos').delete().eq('fecha', fecha);
+  if (err) return { data: null, error: errorTurnos(err) };
+  return { data: true, error: null };
+}
+
+/** Guarda una semana generada (reemplaza turnos y refuerzos de lunes a domingo, todo junto). */
+export async function guardarSemana(lunes: string, turnos: TurnoAsignado[], refuerzos: DiaRefuerzo[]): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = await sb.rpc('hotel_guardar_semana', {
+    p_lunes: lunes,
+    p_turnos: turnos.map((t) => ({ mucama_id: t.mucama_id, fecha: t.fecha, turno: t.turno, refuerzo: t.refuerzo })),
+    p_refuerzos: refuerzos,
+  });
+  if (err) return { data: null, error: errorTurnos(err) };
   return { data: true, error: null };
 }
