@@ -131,7 +131,7 @@ const turnoDeCelda = (c: Celda | undefined): TurnoRecepcion | null => {
   return null;
 };
 
-/** "MELANIE" → "Melanie"; "maría josé" → "María José". */
+/** "ANA PAULA" → "Ana Paula"; "maría josé" → "María José". */
 export const nombrePropio = (s: string) =>
   texto(s)
     .toLocaleLowerCase('es-AR')
