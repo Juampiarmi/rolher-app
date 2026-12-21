@@ -1,17 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, Banknote, ChevronLeft, ChevronRight, Download, FileUp, Lock, Pencil, Plus, Send, Smartphone, Trash2 } from 'lucide-react';
+import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Lock, Pencil, Plus, Send, Smartphone, Trash2, Wallet } from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
+import { DeclararDiaSheet } from '@/components/hotel/DeclararDiaSheet';
+import { ArqueoCaja } from '@/components/hotel/ArqueoCaja';
 import { eliminarMovimientoInterno, fetchMovimientosInternos } from '@/lib/hotelData';
 import {
   bloquesDelDia,
   cajaACsv,
   MEDIOS_DIGITALES,
   porDia,
+  privadosDelDia,
   resumenMes,
   saldoPorCanal,
   subtotalVista,
@@ -70,51 +73,46 @@ const VISTAS: { v: VistaTipo; label: string }[] = [
 
 const montoClase = (n: number) => (n < 0 ? 'text-rose-600' : 'text-slate-900');
 
-function Canal({ titulo, ayuda, icono: Icono, c, detalle }: { titulo: string; ayuda: string; icono: typeof Banknote; c: SaldoCanal; detalle?: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-        <Icono className="h-4 w-4 shrink-0 text-slate-500" aria-hidden /> {titulo}
-      </p>
-      <p className={`mt-1 truncate text-2xl font-semibold tabular-nums ${montoClase(c.saldo)}`}>{formatMoneda(c.saldo)}</p>
-      <p className="mt-1 text-xs tabular-nums text-slate-500">
-        <span className="text-emerald-700">+{formatMoneda(c.ingresos)}</span> ingresos − <span className="text-orange-700">{formatMoneda(c.egresos)}</span> egresos
-      </p>
-      <p className="mt-0.5 text-xs text-slate-500">{detalle ?? ayuda}</p>
-    </div>
-  );
-}
-
-/** Saldo discriminado: plata física (cajón) contra plataforma / MP, transferencia y tarjeta. */
-function SaldoCanales({ s, mes }: { s: SaldoPorCanal; mes: string }) {
+/** Saldo del mes discriminado: total, efectivo del cajón y plataforma / Mercado Pago. */
+function SaldoHero({ s, mes }: { s: SaldoPorCanal; mes: string }) {
   const digitales = MEDIOS_DIGITALES.filter((m) => s.porMedio[m].ingresos || s.porMedio[m].egresos);
+  const linea = (c: SaldoCanal) => (
+    <p className="mt-1 text-xs tabular-nums text-stone-500">
+      <span className="text-emerald-700">+{formatMoneda(c.ingresos)}</span> · <span className="text-orange-700">−{formatMoneda(c.egresos)}</span>
+    </p>
+  );
   return (
-    <Card className="p-4">
-      <h3 className="text-base font-semibold text-slate-900">
-        Saldo por canal <span className="font-normal text-slate-500 first-letter:uppercase">· {etiquetaMesLarga(mes)}</span>
-      </h3>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Canal titulo="Efectivo (cajón)" icono={Banknote} c={s.efectivo} ayuda="Ingresos en efectivo − egresos en efectivo." />
-        <Canal
-          titulo="Plataforma / Mercado Pago"
-          icono={Smartphone}
-          c={s.digital}
-          ayuda="Incluye Mercado Pago, transferencia y tarjeta."
-          detalle={
-            digitales.length
-              ? digitales.map((m) => `${MEDIO_PAGO_LABEL[m]} ${formatMoneda(s.porMedio[m].saldo)}`).join(' · ')
-              : 'Incluye Mercado Pago, transferencia y tarjeta.'
-          }
-        />
-        <div className="min-w-0 rounded-xl border border-slate-900 bg-slate-900 p-3.5 text-white">
-          <p className="text-sm font-semibold text-slate-200">Saldo total</p>
-          <p className={`mt-1 truncate text-2xl font-semibold tabular-nums ${s.total < 0 ? 'text-rose-300' : 'text-white'}`}>{formatMoneda(s.total)}</p>
-          <p className="mt-1 text-xs tabular-nums text-slate-300">
-            Efectivo {formatMoneda(s.efectivo.saldo)} + plataforma {formatMoneda(s.digital.saldo)}
-          </p>
-        </div>
+    <section aria-label={`Saldo de ${etiquetaMesLarga(mes)}`} className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#2D2C2A] p-4 text-white shadow-card lg:col-span-1">
+        <span className="absolute inset-x-0 top-0 h-1 bg-[#FF3385]" aria-hidden />
+        <p className="flex items-center gap-1.5 text-sm font-medium text-stone-300">
+          <Wallet className="h-4 w-4" aria-hidden /> Saldo total · <span className="first-letter:uppercase">{etiquetaMesLarga(mes)}</span>
+        </p>
+        <p className={`mt-1 truncate text-3xl font-semibold tracking-tight tabular-nums ${s.total < 0 ? 'text-rose-300' : 'text-white'}`}>
+          {formatMoneda(s.total)}
+        </p>
+        <p className="mt-1 text-xs tabular-nums text-stone-400">
+          Efectivo {formatMoneda(s.efectivo.saldo)} + digital {formatMoneda(s.digital.saldo)}
+        </p>
       </div>
-    </Card>
+      <div className="min-w-0 rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/80 p-4 backdrop-blur">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-stone-600">
+          <Banknote className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">Efectivo</span>
+        </p>
+        <p className={`mt-1 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${montoClase(s.efectivo.saldo)}`}>{formatMoneda(s.efectivo.saldo)}</p>
+        {linea(s.efectivo)}
+      </div>
+      <div className="min-w-0 rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/80 p-4 backdrop-blur">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-stone-600">
+          <Smartphone className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">Digital / MP</span>
+        </p>
+        <p className={`mt-1 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${montoClase(s.digital.saldo)}`}>{formatMoneda(s.digital.saldo)}</p>
+        {linea(s.digital)}
+        <p className="mt-0.5 truncate text-xs text-stone-500" title="Mercado Pago, transferencia y tarjeta">
+          {digitales.length ? digitales.map((m) => `${MEDIO_PAGO_LABEL[m]} ${formatMoneda(s.porMedio[m].saldo)}`).join(' · ') : 'MP, transferencia y tarjeta'}
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -221,6 +219,9 @@ export function CajaInterna() {
   const [declarar, setDeclarar] = useState<MovimientoInterno | null>(null);
   const [borrando, setBorrando] = useState<string | null>(null);
   const [importar, setImportar] = useState(false);
+  const [declararDia, setDeclararDia] = useState<string | null>(null);
+  /** Días abiertos o cerrados a mano; el resto sigue el default (hoy o el más reciente abierto). */
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'error'; texto: string } | null>(null);
 
   const cargar = useCallback(() => {
@@ -256,6 +257,11 @@ export function CajaInterna() {
   const dias = useMemo(() => porDia(visibles), [visibles]);
   const resumen = useMemo(() => resumenMes(movs), [movs]);
   const esMesActual = mes === claveMes(hoy);
+  const diaPorDefecto = dias.find((d) => d.fecha === hoy)?.fecha ?? dias[0]?.fecha;
+  const estaAbierto = (f: string) => abiertos[f] ?? f === diaPorDefecto;
+  const todosAbiertos = dias.length > 0 && dias.every((d) => estaAbierto(d.fecha));
+  const privadosDia = useMemo(() => (declararDia ? privadosDelDia(visibles.filter((m) => m.fecha === declararDia)) : []), [declararDia, visibles]);
+  useEffect(() => setAbiertos({}), [mes]);
 
   const reemplazar = (filas: MovimientoInterno[], nuevo: boolean) => {
     const primera = filas[0];
@@ -400,6 +406,8 @@ export function CajaInterna() {
         </p>
       )}
 
+      <SaldoHero s={canales} mes={mes} />
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {esMesActual && (
           <Card className="p-4">
@@ -432,7 +440,7 @@ export function CajaInterna() {
         </Card>
       </div>
 
-      {movs.length > 0 && <SaldoCanales s={canales} mes={mes} />}
+      <ArqueoCaja efectivo={canales.efectivo} mes={mes} />
 
       <div className="glass grid grid-cols-3 gap-1 rounded-2xl border p-1" role="radiogroup" aria-label="Ver movimientos">
         {VISTAS.map(({ v, label }) => {
@@ -485,7 +493,8 @@ export function CajaInterna() {
         </p>
       </div>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Estado">
+      <div className="flex items-center gap-2">
+      <div className="-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 pl-4 sm:ml-0 sm:pl-0" role="radiogroup" aria-label="Estado">
         {FILTROS.map(({ v, label }) => (
           <button
             key={v}
@@ -498,6 +507,18 @@ export function CajaInterna() {
             {label}
           </button>
         ))}
+      </div>
+        {dias.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setAbiertos(Object.fromEntries(dias.map((d) => [d.fecha, !todosAbiertos])))}
+            className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 sm:flex sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-medium"
+            aria-label={todosAbiertos ? 'Contraer todos los días' : 'Expandir todos los días'}
+          >
+            {todosAbiertos ? <ChevronsDownUp className="h-5 w-5" aria-hidden /> : <ChevronsUpDown className="h-5 w-5" aria-hidden />}
+            <span className="hidden sm:inline">{todosAbiertos ? 'Contraer días' : 'Expandir días'}</span>
+          </button>
+        )}
       </div>
 
       {cargando && !data ? (
@@ -519,39 +540,78 @@ export function CajaInterna() {
       ) : (
         <div className="space-y-5">
           {dias.map(({ fecha, movs: lista, totales }) => (
-            <section key={fecha} aria-label={etiquetaDiaLarga(fecha)}>
-              <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
-                <h3 className="text-sm font-semibold first-letter:uppercase text-slate-800">{etiquetaDiaLarga(fecha)}</h3>
-                <p className="text-xs tabular-nums text-slate-500">
-                  {vista === 'INGRESO' ? (
-                    <span className="font-semibold text-emerald-700">+{formatMoneda(totales.ingresos)}</span>
-                  ) : vista === 'EGRESO' ? (
-                    <span className="font-semibold text-orange-700">−{formatMoneda(totales.egresos)}</span>
-                  ) : (
-                    <>
-                      <span className="text-emerald-700">+{formatMoneda(totales.ingresos)}</span> ·{' '}
-                      <span className="text-orange-700">−{formatMoneda(totales.egresos)}</span> · Saldo{' '}
-                      <b className={`font-semibold ${totales.saldo < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{formatMoneda(totales.saldo)}</b>
-                    </>
-                  )}
+            <section key={fecha} aria-label={etiquetaDiaLarga(fecha)} className="rounded-2xl">
+              {(() => {
+                const abierto = estaAbierto(fecha);
+                const privados = lista.filter((x) => x.estado === 'PRIVADO').length;
+                const balance = vista === 'INGRESO' ? totales.ingresos : vista === 'EGRESO' ? -totales.egresos : totales.saldo;
+                return (
+                  <header
+                    className={`glass sticky top-16 z-10 sm:top-[4.5rem] flex items-center gap-2 rounded-2xl border p-1.5 pl-1 ${abierto ? 'mb-2' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAbiertos((x) => ({ ...x, [fecha]: !abierto }))}
+                      aria-expanded={abierto}
+                      aria-controls={`dia-${fecha}`}
+                      className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition hover:bg-white/70"
+                    >
+                      <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition ${abierto ? '' : '-rotate-90'}`} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="min-w-0 break-words text-sm font-semibold first-letter:uppercase text-slate-900">{etiquetaDiaLarga(fecha)}</span>
+                          {fecha === hoy && <span className="shrink-0 rounded-full bg-[#2D2C2A] px-2 py-0.5 text-[11px] font-semibold text-white">Hoy</span>}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums text-slate-500">
+                          {vista !== 'EGRESO' && <span className="text-emerald-700">+{formatMoneda(totales.ingresos)}</span>}
+                          {vista !== 'INGRESO' && <span className="text-orange-700">−{formatMoneda(totales.egresos)}</span>}
+                          {vista === 'TODOS' && (
+                            <span>
+                              Balance <b className={`font-semibold ${montoClase(balance)}`}>{formatMoneda(balance)}</b>
+                            </span>
+                          )}
+                          <span className="text-slate-400">
+                            · {lista.length} mov.{privados ? ` · ${privados} privado${privados === 1 ? '' : 's'}` : ' · todo declarado'}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                    {privados > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDeclararDia(fecha)}
+                        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-100"
+                        aria-label={`Declarar día completo: ${privados} privados del ${etiquetaDiaLarga(fecha)}`}
+                      >
+                        <CheckCheck className="h-4 w-4 shrink-0" aria-hidden />
+                        <span className="hidden min-[400px]:inline">Declarar día</span>
+                        <span className="min-[400px]:hidden">Declarar</span>
+                      </button>
+                    ) : (
+                      <span className="mr-2 hidden shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 sm:inline-flex">
+                        <BadgeCheck className="h-4 w-4" aria-hidden /> Declarado
+                      </span>
+                    )}
+                  </header>
+                );
+              })()}
+              {estaAbierto(fecha) && totales.ingresos > 0 && vista !== 'EGRESO' && (
+                <p className="mb-2 px-2 text-xs tabular-nums text-slate-500">
+                  Ingresos del día:{' '}
+                  {MEDIOS_PAGO.map((medio) => [medio, lista.filter((x) => x.tipo === 'INGRESO' && x.medio_pago === medio).reduce((a, x) => a + x.monto, 0)] as const)
+                    .filter(([, v]) => v > 0)
+                    .map(([medio, v]) => `${MEDIO_PAGO_LABEL[medio].toLowerCase()} ${formatMoneda(v)}`)
+                    .join(' · ')}
                 </p>
-                {totales.ingresos > 0 && vista !== 'EGRESO' && (
-                  <p className="w-full text-xs tabular-nums text-slate-500">
-                    Ingresos del día:{' '}
-                    {MEDIOS_PAGO.map((medio) => [medio, lista.filter((x) => x.tipo === 'INGRESO' && x.medio_pago === medio).reduce((a, x) => a + x.monto, 0)] as const)
-                      .filter(([, v]) => v > 0)
-                      .map(([medio, v]) => `${MEDIO_PAGO_LABEL[medio].toLowerCase()} ${formatMoneda(v)}`)
-                      .join(' · ')}
-                  </p>
-                )}
-              </header>
-              <ul className="space-y-2">
+              )}
+              {estaAbierto(fecha) && (
+              <ul id={`dia-${fecha}`} className="space-y-2">
                 {bloquesDelDia(lista).map((b) =>
                   b.tipo === 'cierre' ? (
                     <li key={b.clave} className="card overflow-hidden p-0">
                       <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900">
+                          <p className="break-words font-semibold text-slate-900">
                             {[TURNO_RECEPCION_LABEL[b.turno], b.recepcionista, b.cantidadTurnos ? `${b.cantidadTurnos} turnos` : null].filter(Boolean).join(' · ')}
                           </p>
                           <p className="text-xs text-slate-500">Cierre de recepción</p>
@@ -563,7 +623,10 @@ export function CajaInterna() {
                       </div>
                       <ul className="divide-y divide-slate-100">
                         {b.filas.map((m) => (
-                          <li key={m.id} className="px-3.5 py-3">
+                          <li
+                            key={m.id}
+                            className={`border-l-4 px-3.5 py-3 ${m.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-[#D8CDBE]'}`}
+                          >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="flex items-center gap-1.5 font-medium text-slate-800">
@@ -584,7 +647,10 @@ export function CajaInterna() {
                       </ul>
                     </li>
                   ) : (
-                    <li key={b.clave} className="card p-3.5">
+                    <li
+                      key={b.clave}
+                      className={`card border-l-4 p-3.5 ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/30' : 'border-l-[#D8CDBE]'}`}
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-900">{b.mov.categoria}</p>
@@ -604,6 +670,7 @@ export function CajaInterna() {
                   ),
                 )}
               </ul>
+              )}
             </section>
           ))}
         </div>
@@ -630,6 +697,31 @@ export function CajaInterna() {
           setAviso({ tono: 'ok', texto: `Importados ${cantidad} movimientos como Privado. Revisalos y declaralos cuando quieras.` });
         }}
       />
+      <DeclararDiaSheet
+        fecha={declararDia}
+        movs={privadosDia}
+        onClose={() => setDeclararDia(null)}
+        onDeclarado={(hechos, fallidos) => {
+          const porId = new Map(hechos.map((m) => [m.id, m]));
+          if (hechos.length) setData((prev) => (prev ?? []).map((x) => porId.get(x.id) ?? x));
+          const total = hechos.reduce((a, m) => a + (m.monto_declarado ?? m.monto), 0);
+          setAviso(
+            fallidos
+              ? { tono: 'error', texto: `Se declararon ${hechos.length}; ${fallidos} quedaron privados por un error. Revisalos en la ventana.` }
+              : { tono: 'ok', texto: `Día declarado en RolHer (unidad HOTEL): ${hechos.length} movimientos · ${formatMoneda(total)}.` },
+          );
+        }}
+      />
+      {/* Atajo flotante para cargar desde cualquier punto de la lista (solo celular). */}
+      <button
+        type="button"
+        onClick={() => setForm({ abierto: true, editar: null })}
+        className="fixed right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-[#2D2C2A] text-white shadow-lg ring-4 ring-white/70 transition active:scale-95 sm:hidden"
+        style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
+        aria-label="Cargar en la caja interna"
+      >
+        <Plus className="h-6 w-6" aria-hidden />
+      </button>
       <DeclararSheet
         mov={declarar}
         onClose={() => setDeclarar(null)}

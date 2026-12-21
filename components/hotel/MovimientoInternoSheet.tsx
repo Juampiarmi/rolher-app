@@ -13,8 +13,10 @@ import {
   formInternoDesde,
   formInternoVacio,
   internoDesdeForm,
+  recepcionistasFrecuentes,
   TURNO_RECEPCION_LABEL,
   TURNOS_RECEPCION,
+  turnoPorHora,
   validarCierre,
   validarMovimientoInterno,
   type CierreForm,
@@ -103,6 +105,8 @@ export function MovimientoInternoSheet({
   const [modo, setModo] = useState<Modo>('CIERRE');
   const [form, setForm] = useState<MovimientoInternoForm>(() => formInternoVacio(hoyISO()));
   const [cierre, setCierre] = useState<CierreForm>(() => cierreVacio(hoyISO()));
+  /** El turno se preselecciona por la hora (solo para hoy); se avisa hasta que lo cambien. */
+  const [turnoSugerido, setTurnoSugerido] = useState(false);
   const [intento, setIntento] = useState(false);
   const [tocados, setTocados] = useState<Record<string, boolean>>({});
   const [guardando, setGuardando] = useState(false);
@@ -113,7 +117,9 @@ export function MovimientoInternoSheet({
     const fecha = fechaInicial ?? hoyISO();
     setModo(editar ? (editar.tipo === 'EGRESO' ? 'EGRESO' : 'INGRESO') : 'CIERRE');
     setForm(editar ? formInternoDesde(editar) : formInternoVacio(fecha));
-    setCierre(cierreVacio(fecha));
+    const sugerir = !editar && fecha === hoyISO();
+    setCierre({ ...cierreVacio(fecha), turno: sugerir ? turnoPorHora(new Date().getHours()) : '' });
+    setTurnoSugerido(sugerir);
     setIntento(false);
     setTocados({});
     setErrorServidor(null);
@@ -141,6 +147,7 @@ export function MovimientoInternoSheet({
     () => [...new Set(existentes.map((m) => m.recepcionista).filter((x): x is string => Boolean(x)))].sort((a, b) => a.localeCompare(b, 'es')),
     [existentes],
   );
+  const frecuentes = useMemo(() => recepcionistasFrecuentes(existentes), [existentes]);
   const sugerencias = useMemo(
     () =>
       [...new Set([...CATEGORIAS_HOTEL[form.tipo], ...existentes.filter((m) => m.tipo === form.tipo).map((m) => m.categoria)])].sort((a, b) =>
@@ -242,7 +249,37 @@ export function MovimientoInternoSheet({
                 {listaRecepcionistas}
               </Field>
             </div>
-            <TurnoRecepcionPicker value={cierre.turno} onChange={(v) => setC('turno', v)} error={errC('turno')} />
+            {frecuentes.length > 0 && (
+              <div className="-mt-1 flex flex-wrap gap-2" role="group" aria-label="Recepcionistas frecuentes">
+                {frecuentes.map((r) => {
+                  const on = cierre.recepcionista.trim().toLowerCase() === r.toLowerCase();
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setC('recepcionista', on ? '' : r)}
+                      className={`chip max-w-full ${on ? 'border-[#2D2C2A] bg-[#2D2C2A] text-white' : 'border-[#D8CDBE] bg-[#F3EEE7] text-stone-700 hover:bg-[#E9E1D6]'}`}
+                    >
+                      <span className="truncate">{r}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div>
+              <TurnoRecepcionPicker
+                value={cierre.turno}
+                onChange={(v) => {
+                  setC('turno', v);
+                  setTurnoSugerido(false);
+                }}
+                error={errC('turno')}
+              />
+              {turnoSugerido && cierre.turno && (
+                <p className="mt-1.5 text-xs text-slate-500">Elegido según la hora actual; tocá otro si el cierre es de otro turno.</p>
+              )}
+            </div>
             {duplicado && (
               <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="status">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

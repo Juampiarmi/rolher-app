@@ -532,3 +532,52 @@ export function cajaACsv(movs: readonly MovimientoInterno[]): string {
   }
   return '\uFEFF' + filas.join('\r\n');
 }
+
+// ---- Atajos de carga y arqueo ----
+
+/** Turno de recepción en curso según la hora (Mañana 07–15, Tarde 15–23, Noche 23–07). */
+export function turnoPorHora(hora: number): TurnoRecepcion {
+  if (hora >= 7 && hora < 15) return 'MANANA';
+  if (hora >= 15 && hora < 23) return 'TARDE';
+  return 'NOCHE';
+}
+
+/**
+ * Recepcionistas que más cierres cargaron (un cierre = fecha + turno, aunque tenga 2 filas),
+ * para ofrecerlos como atajos. Se agrupan sin distinguir mayúsculas ni espacios.
+ */
+export function recepcionistasFrecuentes(movs: readonly MovimientoInterno[], max = 6): string[] {
+  const conteo = new Map<string, { nombre: string; cierres: Set<string>; ultimo: string }>();
+  for (const m of movs) {
+    if (m.tipo !== 'INGRESO' || !m.recepcionista) continue;
+    const nombre = limpiar(m.recepcionista);
+    if (!nombre) continue;
+    const k = nombre.toLowerCase();
+    const c = conteo.get(k) ?? { nombre, cierres: new Set<string>(), ultimo: '' };
+    c.cierres.add(`${m.fecha}|${m.turno_recepcion ?? m.id}`);
+    if (m.fecha > c.ultimo) c.ultimo = m.fecha;
+    conteo.set(k, c);
+  }
+  return [...conteo.values()]
+    .sort((a, b) => b.cierres.size - a.cierres.size || b.ultimo.localeCompare(a.ultimo) || a.nombre.localeCompare(b.nombre, 'es'))
+    .slice(0, max)
+    .map((c) => c.nombre);
+}
+
+export type EstadoArqueo = 'CUADRA' | 'SOBRA' | 'FALTA';
+
+/** Compara el efectivo contado con el registrado. Diferencias menores a $1 se consideran cuadradas. */
+export function arqueoCaja(contado: number, registrado: number): { diferencia: number; estado: EstadoArqueo } {
+  const diferencia = Math.round((contado - registrado) * 100) / 100;
+  return { diferencia, estado: Math.abs(diferencia) < 1 ? 'CUADRA' : diferencia > 0 ? 'SOBRA' : 'FALTA' };
+}
+
+/** Billetes en circulación (ARS) para contar la caja por denominación. */
+export const BILLETES_ARS = [20000, 10000, 2000, 1000, 500, 200, 100] as const;
+
+/** Privados de un día, en el mismo orden en que se muestran (cierres por turno, efectivo primero). */
+export function privadosDelDia(lista: readonly MovimientoInterno[]): MovimientoInterno[] {
+  return bloquesDelDia(lista)
+    .flatMap((b) => (b.tipo === 'cierre' ? b.filas : [b.mov]))
+    .filter((m) => m.estado === 'PRIVADO');
+}
