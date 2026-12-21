@@ -1,13 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, ChevronLeft, ChevronRight, Download, FileUp, Lock, Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { BadgeCheck, Banknote, ChevronLeft, ChevronRight, Download, FileUp, Lock, Pencil, Plus, Send, Smartphone, Trash2 } from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
 import { eliminarMovimientoInterno, fetchMovimientosInternos } from '@/lib/hotelData';
-import { cajaACsv, porDia, resumenMes, totalesCaja, TURNO_RECEPCION_LABEL, type MovimientoInterno, type ResumenMes, type TotalesCaja } from '@/lib/hotel';
+import {
+  cajaACsv,
+  MEDIOS_DIGITALES,
+  porDia,
+  resumenMes,
+  saldoPorCanal,
+  subtotalVista,
+  totalesCaja,
+  TURNO_RECEPCION_LABEL,
+  type MovimientoInterno,
+  type ResumenMes,
+  type SaldoCanal,
+  type SaldoPorCanal,
+  type TotalesCaja,
+  type VistaTipo,
+} from '@/lib/hotel';
 import { claveMes, formatFecha, formatMoneda, hoyISO, sumarDias } from '@/lib/format';
 import { etiquetaDiaLarga, etiquetaMesLarga, moverMes } from '@/lib/almanaque';
 import { entregarArchivo } from '@/lib/exportar';
@@ -43,6 +58,62 @@ function Totales({ t, compacto = false }: { t: TotalesCaja; compacto?: boolean }
         <p className="col-span-3 text-xs text-slate-500">Los egresos incluyen {formatMoneda(t.retiros)} de retiros de socio.</p>
       )}
     </dl>
+  );
+}
+
+const VISTAS: { v: VistaTipo; label: string }[] = [
+  { v: 'TODOS', label: 'Todos' },
+  { v: 'INGRESO', label: 'Ingresos' },
+  { v: 'EGRESO', label: 'Egresos' },
+];
+
+const montoClase = (n: number) => (n < 0 ? 'text-rose-600' : 'text-slate-900');
+
+function Canal({ titulo, ayuda, icono: Icono, c, detalle }: { titulo: string; ayuda: string; icono: typeof Banknote; c: SaldoCanal; detalle?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+        <Icono className="h-4 w-4 shrink-0 text-slate-500" aria-hidden /> {titulo}
+      </p>
+      <p className={`mt-1 truncate text-2xl font-semibold tabular-nums ${montoClase(c.saldo)}`}>{formatMoneda(c.saldo)}</p>
+      <p className="mt-1 text-xs tabular-nums text-slate-500">
+        <span className="text-emerald-700">+{formatMoneda(c.ingresos)}</span> ingresos − <span className="text-orange-700">{formatMoneda(c.egresos)}</span> egresos
+      </p>
+      <p className="mt-0.5 text-xs text-slate-500">{detalle ?? ayuda}</p>
+    </div>
+  );
+}
+
+/** Saldo discriminado: plata física (cajón) contra plataforma / MP, transferencia y tarjeta. */
+function SaldoCanales({ s, mes }: { s: SaldoPorCanal; mes: string }) {
+  const digitales = MEDIOS_DIGITALES.filter((m) => s.porMedio[m].ingresos || s.porMedio[m].egresos);
+  return (
+    <Card className="p-4">
+      <h3 className="text-base font-semibold text-slate-900">
+        Saldo por canal <span className="font-normal text-slate-500 first-letter:uppercase">· {etiquetaMesLarga(mes)}</span>
+      </h3>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Canal titulo="Efectivo (cajón)" icono={Banknote} c={s.efectivo} ayuda="Ingresos en efectivo − egresos en efectivo." />
+        <Canal
+          titulo="Plataforma / Mercado Pago"
+          icono={Smartphone}
+          c={s.digital}
+          ayuda="Incluye Mercado Pago, transferencia y tarjeta."
+          detalle={
+            digitales.length
+              ? digitales.map((m) => `${MEDIO_PAGO_LABEL[m]} ${formatMoneda(s.porMedio[m].saldo)}`).join(' · ')
+              : 'Incluye Mercado Pago, transferencia y tarjeta.'
+          }
+        />
+        <div className="min-w-0 rounded-xl border border-slate-900 bg-slate-900 p-3.5 text-white">
+          <p className="text-sm font-semibold text-slate-200">Saldo total</p>
+          <p className={`mt-1 truncate text-2xl font-semibold tabular-nums ${s.total < 0 ? 'text-rose-300' : 'text-white'}`}>{formatMoneda(s.total)}</p>
+          <p className="mt-1 text-xs tabular-nums text-slate-300">
+            Efectivo {formatMoneda(s.efectivo.saldo)} + plataforma {formatMoneda(s.digital.saldo)}
+          </p>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -144,6 +215,7 @@ export function CajaInterna() {
   const hoy = hoyISO();
   const [mes, setMes] = useState(claveMes(hoy));
   const [filtro, setFiltro] = useState<Filtro>('TODOS');
+  const [vista, setVista] = useState<VistaTipo>('TODOS');
   const [form, setForm] = useState<{ abierto: boolean; editar: MovimientoInterno | null }>({ abierto: false, editar: null });
   const [declarar, setDeclarar] = useState<MovimientoInterno | null>(null);
   const [borrando, setBorrando] = useState<string | null>(null);
@@ -172,7 +244,14 @@ export function CajaInterna() {
   const movs = useMemo(() => data ?? [], [data]);
   const totMes = useMemo(() => totalesCaja(movs), [movs]);
   const totHoy = useMemo(() => totalesCaja(movs.filter((m) => m.fecha === hoy)), [movs, hoy]);
-  const visibles = useMemo(() => (filtro === 'TODOS' ? movs : movs.filter((m) => m.estado === filtro)), [movs, filtro]);
+  const porEstado = useMemo(() => (filtro === 'TODOS' ? movs : movs.filter((m) => m.estado === filtro)), [movs, filtro]);
+  const visibles = useMemo(() => (vista === 'TODOS' ? porEstado : porEstado.filter((m) => m.tipo === vista)), [porEstado, vista]);
+  const subtotal = useMemo(() => subtotalVista(porEstado, vista), [porEstado, vista]);
+  const cuentaTipo = useMemo(
+    () => ({ TODOS: porEstado.length, INGRESO: porEstado.filter((m) => m.tipo === 'INGRESO').length, EGRESO: porEstado.filter((m) => m.tipo === 'EGRESO').length }),
+    [porEstado],
+  );
+  const canales = useMemo(() => saldoPorCanal(movs), [movs]);
   const dias = useMemo(() => porDia(visibles), [visibles]);
   const resumen = useMemo(() => resumenMes(movs), [movs]);
   const esMesActual = mes === claveMes(hoy);
@@ -288,6 +367,59 @@ export function CajaInterna() {
         </Card>
       </div>
 
+      {movs.length > 0 && <SaldoCanales s={canales} mes={mes} />}
+
+      <div className="glass grid grid-cols-3 gap-1 rounded-2xl border p-1" role="radiogroup" aria-label="Ver movimientos">
+        {VISTAS.map(({ v, label }) => {
+          const on = vista === v;
+          return (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setVista(v)}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition sm:text-base ${
+                on
+                  ? v === 'INGRESO'
+                    ? 'bg-emerald-700 text-white shadow-sm'
+                    : v === 'EGRESO'
+                      ? 'bg-orange-700 text-white shadow-sm'
+                      : 'bg-[#2D2C2A] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white/70'
+              }`}
+            >
+              {label}
+              <span className={`text-xs font-medium tabular-nums ${on ? 'text-white/80' : 'text-slate-400'}`}>{cuentaTipo[v]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border px-4 py-3 ${
+          vista === 'INGRESO' ? 'border-emerald-200 bg-emerald-50' : vista === 'EGRESO' ? 'border-orange-200 bg-orange-50' : 'border-slate-200/80 bg-white'
+        }`}
+        aria-live="polite"
+      >
+        <p className="text-sm font-medium text-slate-700">
+          {vista === 'INGRESO' ? 'Subtotal ingresos' : vista === 'EGRESO' ? 'Subtotal egresos' : 'Saldo de la vista'}
+          <span className="font-normal text-slate-500">
+            {' '}
+            · {subtotal.cantidad} {subtotal.cantidad === 1 ? 'movimiento' : 'movimientos'}
+            {filtro !== 'TODOS' ? ` ${filtro === 'PRIVADO' ? 'privados' : 'declarados'}` : ''}
+          </span>
+        </p>
+        <p
+          className={`text-lg font-semibold tabular-nums ${
+            vista === 'INGRESO' ? 'text-emerald-700' : vista === 'EGRESO' ? 'text-orange-700' : montoClase(subtotal.monto)
+          }`}
+        >
+          {vista === 'INGRESO' ? '+' : vista === 'EGRESO' ? '−' : ''}
+          {formatMoneda(subtotal.monto)}
+        </p>
+      </div>
+
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Estado">
         {FILTROS.map(({ v, label }) => (
           <button
@@ -310,7 +442,7 @@ export function CajaInterna() {
       ) : dias.length === 0 ? (
         <Card>
           <EmptyState
-            titulo={filtro === 'TODOS' ? 'Sin movimientos este mes' : `Sin movimientos ${filtro === 'PRIVADO' ? 'privados' : 'declarados'}`}
+            titulo={`Sin ${vista === 'INGRESO' ? 'ingresos' : vista === 'EGRESO' ? 'egresos' : 'movimientos'}${filtro === 'TODOS' ? '' : filtro === 'PRIVADO' ? ' privados' : ' declarados'} este mes`}
             texto="Cargá ingresos y egresos del día: quedan privados hasta que los declares en RolHer."
             action={
               <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary">
@@ -326,11 +458,19 @@ export function CajaInterna() {
               <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
                 <h3 className="text-sm font-semibold first-letter:uppercase text-slate-800">{etiquetaDiaLarga(fecha)}</h3>
                 <p className="text-xs tabular-nums text-slate-500">
-                  <span className="text-emerald-700">+{formatMoneda(totales.ingresos)}</span> ·{' '}
-                  <span className="text-orange-700">−{formatMoneda(totales.egresos)}</span> · Saldo{' '}
-                  <b className={`font-semibold ${totales.saldo < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{formatMoneda(totales.saldo)}</b>
+                  {vista === 'INGRESO' ? (
+                    <span className="font-semibold text-emerald-700">+{formatMoneda(totales.ingresos)}</span>
+                  ) : vista === 'EGRESO' ? (
+                    <span className="font-semibold text-orange-700">−{formatMoneda(totales.egresos)}</span>
+                  ) : (
+                    <>
+                      <span className="text-emerald-700">+{formatMoneda(totales.ingresos)}</span> ·{' '}
+                      <span className="text-orange-700">−{formatMoneda(totales.egresos)}</span> · Saldo{' '}
+                      <b className={`font-semibold ${totales.saldo < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{formatMoneda(totales.saldo)}</b>
+                    </>
+                  )}
                 </p>
-                {totales.ingresos > 0 && (
+                {totales.ingresos > 0 && vista !== 'EGRESO' && (
                   <p className="w-full text-xs tabular-nums text-slate-500">
                     Ingresos del día:{' '}
                     {MEDIOS_PAGO.map((medio) => [medio, lista.filter((x) => x.tipo === 'INGRESO' && x.medio_pago === medio).reduce((a, x) => a + x.monto, 0)] as const)

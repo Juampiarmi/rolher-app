@@ -135,6 +135,63 @@ export function totalesCaja(movs: readonly MovimientoInterno[]): TotalesCaja {
   return t;
 }
 
+// ---- Saldo por canal (para cuadrar el cajón contra la cuenta) -----------------
+
+/** Medios que no son plata física: plataforma / Mercado Pago, transferencia y tarjeta. */
+export const MEDIOS_DIGITALES: readonly MedioPago[] = ['MERCADO_PAGO', 'TRANSFERENCIA', 'TARJETA'];
+
+export interface SaldoCanal {
+  ingresos: number;
+  egresos: number;
+  saldo: number;
+}
+
+export interface SaldoPorCanal {
+  /** Plata física en el cajón: ingresos en efectivo − egresos en efectivo. */
+  efectivo: SaldoCanal;
+  /** Plataforma / MP + transferencia + tarjeta: ingresos − egresos por esos medios. */
+  digital: SaldoCanal;
+  total: number;
+  porMedio: Record<MedioPago, SaldoCanal>;
+}
+
+const canalVacio = (): SaldoCanal => ({ ingresos: 0, egresos: 0, saldo: 0 });
+
+export function saldoPorCanal(movs: readonly MovimientoInterno[]): SaldoPorCanal {
+  const porMedio = { EFECTIVO: canalVacio(), TRANSFERENCIA: canalVacio(), MERCADO_PAGO: canalVacio(), TARJETA: canalVacio() } satisfies Record<MedioPago, SaldoCanal>;
+  for (const m of movs) {
+    const c = porMedio[m.medio_pago] ?? porMedio.EFECTIVO;
+    if (m.tipo === 'INGRESO') c.ingresos += m.monto;
+    else c.egresos += m.monto;
+  }
+  const digital = canalVacio();
+  for (const medio of MEDIOS_DIGITALES) {
+    const c = porMedio[medio];
+    c.saldo = c.ingresos - c.egresos;
+    digital.ingresos += c.ingresos;
+    digital.egresos += c.egresos;
+  }
+  porMedio.EFECTIVO.saldo = porMedio.EFECTIVO.ingresos - porMedio.EFECTIVO.egresos;
+  digital.saldo = digital.ingresos - digital.egresos;
+  return { efectivo: { ...porMedio.EFECTIVO }, digital, total: porMedio.EFECTIVO.saldo + digital.saldo, porMedio };
+}
+
+// ---- Vista por tipo (Todos / Ingresos / Egresos) ------------------------------
+
+export type VistaTipo = 'TODOS' | 'INGRESO' | 'EGRESO';
+
+/** Subtotal de la vista activa: ingresos, egresos o el saldo (ingresos − egresos). */
+export function subtotalVista(movs: readonly MovimientoInterno[], vista: VistaTipo): { cantidad: number; monto: number } {
+  let cantidad = 0;
+  let monto = 0;
+  for (const m of movs) {
+    if (vista !== 'TODOS' && m.tipo !== vista) continue;
+    cantidad++;
+    monto += vista === 'TODOS' && m.tipo === 'EGRESO' ? -m.monto : m.monto;
+  }
+  return { cantidad, monto };
+}
+
 /** Movimientos de un mes (YYYY-MM) agrupados por día, del más reciente al más viejo. */
 export function porDia(movs: readonly MovimientoInterno[]): { fecha: string; movs: MovimientoInterno[]; totales: TotalesCaja }[] {
   const grupos = new Map<string, MovimientoInterno[]>();

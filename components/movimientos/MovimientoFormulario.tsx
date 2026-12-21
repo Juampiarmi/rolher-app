@@ -9,6 +9,7 @@ import { formatMoneda } from '@/lib/format';
 import { useCategorias } from '@/lib/useCategorias';
 import {
   CATEGORIA_RETIRO,
+  CATEGORIAS_SUGERIDAS,
   MEDIOS_PAGO,
   MEDIO_PAGO_LABEL,
   type CantidadCuotas,
@@ -86,10 +87,13 @@ export function MovimientoFormulario({
   const esRetiroSocio = form.tipo === 'EGRESO' && form.categoria === CATEGORIA_RETIRO;
   const { activas } = useCategorias();
   const categorias = useMemo(() => {
-    const base = activas[form.tipo];
+    const todas = activas[form.tipo];
+    // Las sugeridas para la unidad (p. ej. UBER: Viajes y Reintegro GNC) van primero.
+    const sugeridas = (CATEGORIAS_SUGERIDAS[form.unidad.trim().toUpperCase()]?.[form.tipo] ?? []).filter((c) => todas.includes(c));
+    const base = sugeridas.length ? [...sugeridas, ...todas.filter((c) => !sugeridas.includes(c))] : todas;
     // Una categoría histórica que ya no está en la lista se conserva al editar.
     return form.categoria && !base.includes(form.categoria) ? [form.categoria, ...base] : base;
-  }, [activas, form.tipo, form.categoria]);
+  }, [activas, form.tipo, form.categoria, form.unidad]);
   const ayudaVehiculo = vehiculosError
     ? 'No se pudo cargar la flota'
     : !form.unidad

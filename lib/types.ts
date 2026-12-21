@@ -33,8 +33,16 @@ export const CATEGORIA_RETIRO = 'Retiro de socio';
 
 export const esRetiro = (m: { tipo: TipoMovimiento; categoria: string }) => m.tipo === 'EGRESO' && m.categoria === CATEGORIA_RETIRO;
 
+/**
+ * Categorías que se sugieren primero según la unidad (el resto sigue disponible igual).
+ * UBER: el reintegro de GNC es un ingreso habitual de la flota.
+ */
+export const CATEGORIAS_SUGERIDAS: Partial<Record<string, Partial<Record<TipoMovimiento, readonly string[]>>>> = {
+  UBER: { INGRESO: ['Viajes', 'Reintegro GNC'] },
+};
+
 export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
-  INGRESO: ['Viajes', 'Alquiler', 'Hospedaje', 'Servicios', 'Ventas', 'Otros ingresos'],
+  INGRESO: ['Viajes', 'Reintegro GNC', 'Alquiler', 'Hospedaje', 'Servicios', 'Ventas', 'Otros ingresos'],
   EGRESO: [
     'Combustible',
     'Mantenimiento',

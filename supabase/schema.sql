@@ -1111,3 +1111,10 @@ grant execute on function public.hotel_quitar_ausencia(uuid, date) to authentica
 revoke all on function public.hotel_guardar_semana(date, jsonb, jsonb) from public;
 revoke all on function public.hotel_guardar_semana(date, jsonb, jsonb) from anon;
 grant execute on function public.hotel_guardar_semana(date, jsonb, jsonb) to authenticated;
+
+-- =====================================================================
+-- 13. Categoría "Reintegro GNC" (= migración 007)
+-- =====================================================================
+insert into public.categorias (nombre, tipo, orden)
+values ('Reintegro GNC', 'INGRESO', 15)
+on conflict (tipo, lower(nombre)) do nothing;
