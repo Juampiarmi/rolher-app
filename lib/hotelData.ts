@@ -6,7 +6,7 @@
 import { getSupabase, MENSAJE_SIN_CONFIG } from './supabase';
 import { mensajeError } from './data';
 import type { MedioPago, Result, TipoMovimiento } from './types';
-import { esTurnoRecepcion, type MovimientoInterno, type NuevoMovimientoInterno } from './hotel';
+import { esTurnoRecepcion, type MovimientoInterno, type Novedad, type NuevoMovimientoInterno, type TurnoRecepcion } from './hotel';
 import {
   esEstadoTurno,
   esTurno,
@@ -344,4 +344,98 @@ export async function guardarSemana(lunes: string, turnos: TurnoAsignado[], refu
   });
   if (err) return { data: null, error: errorTurnos(err) };
   return { data: true, error: null };
+}
+
+// ---- Novedades / pendientes de recepción (migración 008) --------------------
+
+export const SIN_MIGRACION_NOVEDADES = 'Para guardar novedades y pendientes, corré la migración supabase/migrations/008_hotel_novedades.sql.';
+
+const faltaTabla = (err: { message?: string; code?: string } | null | undefined) =>
+  ['42P01', 'PGRST205', '42703', 'PGRST204'].includes(err?.code ?? '') || /could not find the .*(table|column)|does not exist/i.test(err?.message ?? '');
+
+function errorNovedades(err: { message?: string; code?: string } | null | undefined): string {
+  if (faltaTabla(err)) return SIN_MIGRACION_NOVEDADES;
+  if (err?.code === '23505') return 'Ese cierre ya tiene una novedad. Editala desde su tarjeta.';
+  return error(err);
+}
+
+const COLS_NOVEDAD = 'id, fecha, turno_recepcion, recepcionista, texto, pendiente, resuelta_at, created_at';
+
+function mapNovedad(r: Row): Novedad | null {
+  if (!esTurnoRecepcion(r.turno_recepcion)) return null;
+  return {
+    id: str(r.id),
+    fecha: str(r.fecha),
+    turno_recepcion: r.turno_recepcion,
+    recepcionista: str(r.recepcionista),
+    texto: str(r.texto),
+    pendiente: r.pendiente === true,
+    resuelta_at: strONull(r.resuelta_at),
+    created_at: str(r.created_at),
+  };
+}
+
+/**
+ * Novedades del mes + todos los pendientes abiertos (de cualquier mes), sin duplicados.
+ * `sinMigracion` avisa que la tabla todavía no existe: la caja sigue funcionando sin notas.
+ */
+export async function fetchNovedades(desde: string, hasta: string): Promise<Result<{ novedades: Novedad[]; sinMigracion: boolean }>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const [mes, pend] = await Promise.all([
+    sb.from('hotel_novedades').select(COLS_NOVEDAD).gte('fecha', desde).lte('fecha', hasta),
+    sb.from('hotel_novedades').select(COLS_NOVEDAD).eq('pendiente', true).is('resuelta_at', null).order('fecha', { ascending: true }).limit(200),
+  ]);
+  const err = mes.error ?? pend.error;
+  if (err) return faltaTabla(err) ? { data: { novedades: [], sinMigracion: true }, error: null } : { data: null, error: errorNovedades(err) };
+  const porId = new Map<string, Novedad>();
+  for (const r of [...(mes.data ?? []), ...(pend.data ?? [])]) {
+    const n = mapNovedad(r as Row);
+    if (n) porId.set(n.id, n);
+  }
+  return { data: { novedades: [...porId.values()], sinMigracion: false }, error: null };
+}
+
+export interface NovedadEntrada {
+  fecha: string;
+  turno_recepcion: TurnoRecepcion;
+  recepcionista: string | null;
+  texto: string;
+  pendiente: boolean;
+}
+
+/** Crea o actualiza la novedad de un cierre. Si `id` viene y el texto está vacío, la borra (devuelve null). */
+export async function guardarNovedad(n: NovedadEntrada, id?: string): Promise<Result<Novedad | null>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const texto = n.texto.trim().replace(/\s+/g, ' ').slice(0, 280);
+  if (!texto) {
+    if (!id) return { data: null, error: null };
+    const del = await sb.from('hotel_novedades').delete().eq('id', id);
+    return del.error ? { data: null, error: errorNovedades(del.error) } : { data: null, error: null };
+  }
+  const fila = {
+    fecha: n.fecha,
+    turno_recepcion: n.turno_recepcion,
+    recepcionista: (n.recepcionista ?? '').trim().replace(/\s+/g, ' ').slice(0, 40),
+    texto,
+    pendiente: n.pendiente,
+  };
+  const res = id
+    ? await sb.from('hotel_novedades').update(fila).eq('id', id).select(COLS_NOVEDAD).maybeSingle()
+    : await sb.from('hotel_novedades').insert(fila).select(COLS_NOVEDAD).maybeSingle();
+  if (res.error) return { data: null, error: errorNovedades(res.error) };
+  const nov = res.data ? mapNovedad(res.data as Row) : null;
+  return nov ? { data: nov, error: null } : { data: null, error: 'No se pudo releer la novedad. Recargá la página.' };
+}
+
+/** Marca un pendiente como resuelto (la base sella cuándo y quién) o lo reabre. */
+export async function resolverNovedad(id: string, resuelta = true): Promise<Result<true>> {
+  const sb = getSupabase();
+  if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
+  const { error: err } = await sb
+    .from('hotel_novedades')
+    .update({ resuelta_at: resuelta ? new Date().toISOString() : null })
+    .eq('id', id);
+  return err ? { data: null, error: errorNovedades(err) } : { data: true, error: null };
 }

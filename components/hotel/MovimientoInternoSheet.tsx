@@ -4,11 +4,14 @@ import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Loader2, Lock, Save } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { Field } from '@/components/ui';
-import { guardarCierre, guardarMovimientoInterno } from '@/lib/hotelData';
+import { guardarCierre, guardarMovimientoInterno, guardarNovedad } from '@/lib/hotelData';
+import { NovedadCampos } from '@/components/hotel/NovedadCampos';
 import {
   CATEGORIAS_HOTEL,
   cierreExistente,
   cierreVacio,
+  claveCierre,
+  claveNovedad,
   filasDesdeCierre,
   formInternoDesde,
   formInternoVacio,
@@ -22,6 +25,7 @@ import {
   type CierreForm,
   type MovimientoInterno,
   type MovimientoInternoForm,
+  type Novedad,
   type TurnoRecepcion,
 } from '@/lib/hotel';
 import { formatMoneda, hoyISO } from '@/lib/format';
@@ -89,6 +93,9 @@ export function MovimientoInternoSheet({
   editar,
   fechaInicial,
   existentes,
+  novedades = [],
+  avisoNovedades = null,
+  onNovedad,
   onClose,
   onGuardado,
 }: {
@@ -97,6 +104,12 @@ export function MovimientoInternoSheet({
   fechaInicial?: string;
   /** Movimientos del mes: sugerencias (categorías, recepcionistas) y aviso de cierre duplicado. */
   existentes: readonly MovimientoInterno[];
+  /** Novedades conocidas (para editar la del cierre). */
+  novedades?: readonly Novedad[];
+  /** Si la base no tiene la migración 008, el campo de novedad se muestra deshabilitado con este aviso. */
+  avisoNovedades?: string | null;
+  /** Resultado de guardar la novedad del cierre (se llama solo si hubo cambios). */
+  onNovedad?: (r: { nov: Novedad | null; borrada?: string } | { error: string }) => void;
   onClose: () => void;
   onGuardado: (filas: MovimientoInterno[], nuevo: boolean) => void;
 }) {
@@ -107,6 +120,10 @@ export function MovimientoInternoSheet({
   const [cierre, setCierre] = useState<CierreForm>(() => cierreVacio(hoyISO()));
   /** El turno se preselecciona por la hora (solo para hoy); se avisa hasta que lo cambien. */
   const [turnoSugerido, setTurnoSugerido] = useState(false);
+  const [novTexto, setNovTexto] = useState('');
+  const [novPendiente, setNovPendiente] = useState(false);
+  /** Novedad que ya tenía el cierre que se edita (por fecha + turno + recepcionista). */
+  const [novOriginal, setNovOriginal] = useState<Novedad | null>(null);
   const [intento, setIntento] = useState(false);
   const [tocados, setTocados] = useState<Record<string, boolean>>({});
   const [guardando, setGuardando] = useState(false);
@@ -120,9 +137,18 @@ export function MovimientoInternoSheet({
     const sugerir = !editar && fecha === hoyISO();
     setCierre({ ...cierreVacio(fecha), turno: sugerir ? turnoPorHora(new Date().getHours()) : '' });
     setTurnoSugerido(sugerir);
+    const previa =
+      editar?.turno_recepcion
+        ? novedades.find((n) => claveNovedad(n) === claveCierre(editar.fecha, editar.turno_recepcion!, editar.recepcionista)) ?? null
+        : null;
+    setNovOriginal(previa);
+    setNovTexto(previa?.texto ?? '');
+    setNovPendiente(previa ? previa.pendiente && !previa.resuelta_at : false);
     setIntento(false);
     setTocados({});
     setErrorServidor(null);
+    // Las novedades se leen al abrir; si llegan después no se pisa lo que se está escribiendo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierto, editar, fechaInicial]);
 
   const cambiarModo = (m: Modo) => {
@@ -170,6 +196,9 @@ export function MovimientoInternoSheet({
       setGuardando(false);
       if (res.error !== null) return setErrorServidor(res.error);
       onGuardado(res.data, true);
+      if (cierre.turno && novTexto.trim() && !avisoNovedades) {
+        await guardarNota({ fecha: cierre.fecha, turno_recepcion: cierre.turno, recepcionista: cierre.recepcionista });
+      }
     } else {
       if (!sinErrores(erroresForm)) return;
       setGuardando(true);
@@ -177,8 +206,22 @@ export function MovimientoInternoSheet({
       setGuardando(false);
       if (res.error !== null) return setErrorServidor(res.error);
       onGuardado([res.data], !editar);
+      const d = res.data;
+      const cambio = novTexto.trim() !== (novOriginal?.texto ?? '') || novPendiente !== (novOriginal ? novOriginal.pendiente && !novOriginal.resuelta_at : false);
+      if (d.tipo === 'INGRESO' && d.turno_recepcion && cambio && !avisoNovedades) {
+        await guardarNota({ fecha: d.fecha, turno_recepcion: d.turno_recepcion, recepcionista: d.recepcionista });
+      }
     }
     onClose();
+  }
+
+  /** Guarda la novedad del cierre (crea, actualiza o borra si quedó vacía). No frena el guardado del movimiento. */
+  async function guardarNota(c: { fecha: string; turno_recepcion: TurnoRecepcion; recepcionista: string | null }) {
+    const clave = claveCierre(c.fecha, c.turno_recepcion, c.recepcionista);
+    const existente = novedades.find((n) => claveNovedad(n) === clave);
+    const res = await guardarNovedad({ ...c, texto: novTexto, pendiente: novPendiente }, existente?.id);
+    if (res.error !== null) onNovedad?.({ error: `El movimiento se guardó, pero la novedad no: ${res.error}` });
+    else onNovedad?.({ nov: res.data, borrada: res.data ? undefined : existente?.id });
   }
 
   const listaRecepcionistas = (
@@ -330,16 +373,17 @@ export function MovimientoInternoSheet({
                 </p>
               </div>
             </div>
-            <Field label="Nota (opcional)" htmlFor={id('c-desc')} error={errC('descripcion')}>
+            <Field label="Detalle del cierre (opcional)" htmlFor={id('c-desc')} error={errC('descripcion')} hint="Se copia al declarar en RolHer">
               <input
                 id={id('c-desc')}
                 maxLength={280}
-                placeholder="Ej. faltante de cambio"
+                placeholder="Ej. incluye seña de la hab. 2"
                 value={cierre.descripcion}
                 onChange={(e) => setC('descripcion', e.target.value)}
                 className="input"
               />
             </Field>
+            <NovedadCampos texto={novTexto} pendiente={novPendiente} onTexto={setNovTexto} onPendiente={setNovPendiente} aviso={avisoNovedades} />
             <p className="text-xs text-slate-500">
               Se guarda como dos movimientos (efectivo y tarjeta) para declararlos por separado y que concilien con cada caja.
             </p>
@@ -453,6 +497,9 @@ export function MovimientoInternoSheet({
                       />
                     </Field>
                   </div>
+                  {form.turno_recepcion && (
+                    <NovedadCampos texto={novTexto} pendiente={novPendiente} onTexto={setNovTexto} onPendiente={setNovPendiente} aviso={avisoNovedades} />
+                  )}
                 </div>
               </details>
             )}

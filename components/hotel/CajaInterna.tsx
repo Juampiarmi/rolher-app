@@ -1,17 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Lock, Pencil, Plus, Send, Smartphone, Trash2, Wallet } from 'lucide-react';
+import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Lock, NotebookPen, Pencil, Plus, Search, Send, Smartphone, Trash2, Wallet, X } from 'lucide-react';
 import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
 import { DeclararDiaSheet } from '@/components/hotel/DeclararDiaSheet';
 import { ArqueoCaja } from '@/components/hotel/ArqueoCaja';
-import { eliminarMovimientoInterno, fetchMovimientosInternos } from '@/lib/hotelData';
+import { NovedadSheet, type CierreRef } from '@/components/hotel/NovedadSheet';
+import { PendientesBar } from '@/components/hotel/PendientesBar';
+import { eliminarMovimientoInterno, fetchMovimientosInternos, fetchNovedades, resolverNovedad, SIN_MIGRACION_NOVEDADES } from '@/lib/hotelData';
 import {
   bloquesDelDia,
   cajaACsv,
+  claveCierre,
+  claveNovedad,
+  coincideBusqueda,
+  novedadActiva,
   MEDIOS_DIGITALES,
   porDia,
   privadosDelDia,
@@ -21,6 +27,7 @@ import {
   totalesCaja,
   TURNO_RECEPCION_LABEL,
   type MovimientoInterno,
+  type Novedad,
   type ResumenMes,
   type SaldoCanal,
   type SaldoPorCanal,
@@ -222,6 +229,10 @@ export function CajaInterna() {
   const [declararDia, setDeclararDia] = useState<string | null>(null);
   /** Días abiertos o cerrados a mano; el resto sigue el default (hoy o el más reciente abierto). */
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({});
+  const [busqueda, setBusqueda] = useState('');
+  const [novedades, setNovedades] = useState<Novedad[]>([]);
+  const [sinMigNovedades, setSinMigNovedades] = useState(false);
+  const [notaDe, setNotaDe] = useState<CierreRef | null>(null);
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'error'; texto: string } | null>(null);
 
   const cargar = useCallback(() => {
@@ -237,6 +248,20 @@ export function CajaInterna() {
     void recargar();
   }, [mes, recargar]);
 
+  // Novedades del mes + pendientes abiertos. Si falla, la caja sigue funcionando sin notas.
+  useEffect(() => {
+    let vigente = true;
+    const { desde, hasta } = rangoMes(mes);
+    void fetchNovedades(desde, hasta).then((res) => {
+      if (!vigente || res.error !== null) return;
+      setSinMigNovedades(res.data.sinMigracion);
+      setNovedades(res.data.novedades);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [mes]);
+
   useEffect(() => {
     if (!aviso) return;
     const t = setTimeout(() => setAviso(null), 5000);
@@ -247,18 +272,49 @@ export function CajaInterna() {
   const totMes = useMemo(() => totalesCaja(movs), [movs]);
   const totHoy = useMemo(() => totalesCaja(movs.filter((m) => m.fecha === hoy)), [movs, hoy]);
   const porEstado = useMemo(() => (filtro === 'TODOS' ? movs : movs.filter((m) => m.estado === filtro)), [movs, filtro]);
-  const visibles = useMemo(() => (vista === 'TODOS' ? porEstado : porEstado.filter((m) => m.tipo === vista)), [porEstado, vista]);
-  const subtotal = useMemo(() => subtotalVista(porEstado, vista), [porEstado, vista]);
-  const cuentaTipo = useMemo(
-    () => ({ TODOS: porEstado.length, INGRESO: porEstado.filter((m) => m.tipo === 'INGRESO').length, EGRESO: porEstado.filter((m) => m.tipo === 'EGRESO').length }),
-    [porEstado],
+  const novPorClave = useMemo(() => new Map(novedades.map((n) => [claveNovedad(n), n])), [novedades]);
+  const notaDeMov = useCallback(
+    (m: MovimientoInterno) => (m.tipo === 'INGRESO' && m.turno_recepcion ? novPorClave.get(claveCierre(m.fecha, m.turno_recepcion, m.recepcionista)) : undefined),
+    [novPorClave],
   );
+  const buscando = busqueda.trim().length > 0;
+  const porBusqueda = useMemo(
+    () => (buscando ? porEstado.filter((m) => coincideBusqueda(m, busqueda, notaDeMov(m)?.texto)) : porEstado),
+    [porEstado, busqueda, buscando, notaDeMov],
+  );
+  const visibles = useMemo(() => (vista === 'TODOS' ? porBusqueda : porBusqueda.filter((m) => m.tipo === vista)), [porBusqueda, vista]);
+  const subtotal = useMemo(() => subtotalVista(porBusqueda, vista), [porBusqueda, vista]);
+  const cuentaTipo = useMemo(
+    () => ({ TODOS: porBusqueda.length, INGRESO: porBusqueda.filter((m) => m.tipo === 'INGRESO').length, EGRESO: porBusqueda.filter((m) => m.tipo === 'EGRESO').length }),
+    [porBusqueda],
+  );
+  const pendientes = useMemo(
+    () => novedades.filter(novedadActiva).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.turno_recepcion.localeCompare(b.turno_recepcion)),
+    [novedades],
+  );
+  const avisoNovedades = sinMigNovedades ? SIN_MIGRACION_NOVEDADES : null;
+  const aplicarNovedad = (r: { nov: Novedad | null; borrada?: string } | { error: string }) => {
+    if ('error' in r) return setAviso({ tono: 'error', texto: r.error });
+    setNovedades((prev) => {
+      const sin = prev.filter((n) => n.id !== r.borrada && n.id !== r.nov?.id && (!r.nov || claveNovedad(n) !== claveNovedad(r.nov)));
+      return r.nov ? [...sin, r.nov] : sin;
+    });
+  };
+  async function resolverPendiente(n: Novedad): Promise<string | null> {
+    const res = await resolverNovedad(n.id);
+    if (res.error !== null) return res.error;
+    // Deja ver el tachado antes de sacarla de la lista.
+    await new Promise((ok) => setTimeout(ok, 550));
+    setNovedades((prev) => prev.map((x) => (x.id === n.id ? { ...x, resuelta_at: new Date().toISOString() } : x)));
+    return null;
+  }
   const canales = useMemo(() => saldoPorCanal(movs), [movs]);
   const dias = useMemo(() => porDia(visibles), [visibles]);
   const resumen = useMemo(() => resumenMes(movs), [movs]);
   const esMesActual = mes === claveMes(hoy);
   const diaPorDefecto = dias.find((d) => d.fecha === hoy)?.fecha ?? dias[0]?.fecha;
-  const estaAbierto = (f: string) => abiertos[f] ?? f === diaPorDefecto;
+  // Con búsqueda activa, todos los días con coincidencias se abren solos.
+  const estaAbierto = (f: string) => buscando || (abiertos[f] ?? f === diaPorDefecto);
   const todosAbiertos = dias.length > 0 && dias.every((d) => estaAbierto(d.fecha));
   const privadosDia = useMemo(() => (declararDia ? privadosDelDia(visibles.filter((m) => m.fecha === declararDia)) : []), [declararDia, visibles]);
   useEffect(() => setAbiertos({}), [mes]);
@@ -365,6 +421,8 @@ export function CajaInterna() {
 
   return (
     <div className="space-y-5">
+      <PendientesBar pendientes={pendientes} onResolver={resolverPendiente} />
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-1" role="group" aria-label="Mes">
           <button type="button" onClick={() => setMes((m) => moverMes(m, -1))} className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50" aria-label="Mes anterior">
@@ -442,7 +500,8 @@ export function CajaInterna() {
 
       <ArqueoCaja efectivo={canales.efectivo} mes={mes} />
 
-      <div className="glass grid grid-cols-3 gap-1 rounded-2xl border p-1" role="radiogroup" aria-label="Ver movimientos">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+      <div className="glass grid grid-cols-3 gap-1 rounded-2xl border p-1 lg:flex-1" role="radiogroup" aria-label="Ver movimientos">
         {VISTAS.map(({ v, label }) => {
           const on = vista === v;
           return (
@@ -468,6 +527,41 @@ export function CajaInterna() {
           );
         })}
       </div>
+        <div role="search" className="relative lg:w-80">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden />
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setBusqueda('')}
+            placeholder="Buscar movimientos o novedades"
+            aria-label="Buscar en la caja interna"
+            enterKeyHint="search"
+            autoComplete="off"
+            className="h-11 w-full rounded-full border border-[#D8CDBE] bg-white/80 pl-10 pr-11 text-base text-slate-900 shadow-sm backdrop-blur placeholder:text-sm placeholder:text-stone-400 focus:border-[#2D2C2A] focus:outline-none focus:ring-2 focus:ring-[#2D2C2A]/10 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {buscando && (
+            <button
+              type="button"
+              onClick={() => setBusqueda('')}
+              className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-stone-500 hover:text-[#2D2C2A]"
+              aria-label="Borrar búsqueda"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
+      </div>
+      {buscando && (
+        <p className="-mt-2 flex flex-wrap items-center gap-2" role="status">
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#2D2C2A] px-3 text-xs font-semibold tabular-nums text-white">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#FF3385]" aria-hidden />
+            {visibles.length} {visibles.length === 1 ? 'resultado' : 'resultados'} · {subtotal.monto < 0 ? '−' : ''}
+            {formatMoneda(Math.abs(subtotal.monto))}
+          </span>
+          <span className="truncate text-xs text-stone-500">para “{busqueda.trim()}”</span>
+        </p>
+      )}
 
       <div
         className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border px-4 py-3 ${
@@ -528,8 +622,12 @@ export function CajaInterna() {
       ) : dias.length === 0 ? (
         <Card>
           <EmptyState
-            titulo={`Sin ${vista === 'INGRESO' ? 'ingresos' : vista === 'EGRESO' ? 'egresos' : 'movimientos'}${filtro === 'TODOS' ? '' : filtro === 'PRIVADO' ? ' privados' : ' declarados'} este mes`}
-            texto="Cargá ingresos y egresos del día: quedan privados hasta que los declares en RolHer."
+            titulo={
+              buscando
+                ? `Sin resultados para “${busqueda.trim()}”`
+                : `Sin ${vista === 'INGRESO' ? 'ingresos' : vista === 'EGRESO' ? 'egresos' : 'movimientos'}${filtro === 'TODOS' ? '' : filtro === 'PRIVADO' ? ' privados' : ' declarados'} este mes`
+            }
+            texto={buscando ? 'Probá con otra palabra o borrá la búsqueda.' : 'Cargá ingresos y egresos del día: quedan privados hasta que los declares en RolHer.'}
             action={
               <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary">
                 <Plus className="h-5 w-5" aria-hidden /> Nuevo movimiento
@@ -616,10 +714,23 @@ export function CajaInterna() {
                           </p>
                           <p className="text-xs text-slate-500">Cierre de recepción</p>
                         </div>
-                        <p className="shrink-0 text-right tabular-nums">
-                          <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Total</span>
-                          <span className="font-semibold text-emerald-700">+{formatMoneda(b.total)}</span>
-                        </p>
+                        <div className="flex shrink-0 items-start gap-1">
+                          {!novPorClave.get(b.clave) && (
+                            <button
+                              type="button"
+                              onClick={() => setNotaDe({ fecha: b.filas[0]!.fecha, turno: b.turno, recepcionista: b.recepcionista })}
+                              className="-my-1 grid h-11 w-11 place-items-center rounded-xl text-stone-400 transition hover:bg-white hover:text-[#2D2C2A]"
+                              aria-label={`Agregar novedad al turno ${TURNO_RECEPCION_LABEL[b.turno].toLowerCase()}`}
+                              title="Agregar novedad"
+                            >
+                              <NotebookPen className="h-4 w-4" aria-hidden />
+                            </button>
+                          )}
+                          <p className="text-right tabular-nums">
+                            <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Total</span>
+                            <span className="font-semibold text-emerald-700">+{formatMoneda(b.total)}</span>
+                          </p>
+                        </div>
                       </div>
                       <ul className="divide-y divide-slate-100">
                         {b.filas.map((m) => (
@@ -645,6 +756,31 @@ export function CajaInterna() {
                           </li>
                         ))}
                       </ul>
+                      {(() => {
+                        const nota = novPorClave.get(b.clave);
+                        if (!nota) return null;
+                        const activa = novedadActiva(nota);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setNotaDe({ fecha: nota.fecha, turno: nota.turno_recepcion, recepcionista: b.recepcionista })}
+                            className="flex min-h-[44px] w-full items-start gap-2 border-t border-slate-100 bg-[#F3EEE7]/40 px-3.5 py-2.5 text-left transition hover:bg-[#F3EEE7]"
+                            aria-label={`Novedad del turno: ${nota.texto}${activa ? ' (pendiente)' : ''}. Tocá para editar.`}
+                          >
+                            <NotebookPen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden />
+                            <span className={`min-w-0 flex-1 break-words text-xs leading-relaxed ${nota.resuelta_at ? 'text-stone-400 line-through' : 'text-stone-500'}`}>
+                              {nota.texto}
+                            </span>
+                            {activa ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FF3385]/10 px-2 py-0.5 text-[11px] font-semibold text-[#B0124F] ring-1 ring-inset ring-[#FF3385]/30">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF3385]" aria-hidden /> Pendiente
+                              </span>
+                            ) : nota.resuelta_at ? (
+                              <span className="shrink-0 text-[11px] font-medium text-stone-400">Resuelta ✓</span>
+                            ) : null}
+                          </button>
+                        );
+                      })()}
                     </li>
                   ) : (
                     <li
@@ -683,8 +819,18 @@ export function CajaInterna() {
         editar={form.editar}
         fechaInicial={esMesActual ? hoy : `${mes}-01`}
         existentes={movs}
+        novedades={novedades}
+        avisoNovedades={avisoNovedades}
+        onNovedad={aplicarNovedad}
         onClose={() => setForm({ abierto: false, editar: null })}
         onGuardado={reemplazar}
+      />
+      <NovedadSheet
+        cierre={notaDe}
+        novedad={notaDe ? (novPorClave.get(claveCierre(notaDe.fecha, notaDe.turno, notaDe.recepcionista)) ?? null) : null}
+        aviso={avisoNovedades}
+        onClose={() => setNotaDe(null)}
+        onGuardada={aplicarNovedad}
       />
       <ImportarSheet
         abierto={importar}

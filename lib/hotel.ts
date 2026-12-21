@@ -320,7 +320,7 @@ export function bloquesDelDia(lista: readonly MovimientoInterno[]): BloqueDia[] 
   for (const m of lista) {
     if (m.tipo === 'EGRESO') egresos.push(m);
     else if (m.turno_recepcion) {
-      const clave = `${m.fecha}|${m.turno_recepcion}|${limpiar(m.recepcionista ?? '').toLowerCase()}`;
+      const clave = claveCierre(m.fecha, m.turno_recepcion, m.recepcionista);
       const g = cierres.get(clave);
       if (g) g.push(m);
       else cierres.set(clave, [m]);
@@ -580,4 +580,58 @@ export function privadosDelDia(lista: readonly MovimientoInterno[]): MovimientoI
   return bloquesDelDia(lista)
     .flatMap((b) => (b.tipo === 'cierre' ? b.filas : [b.mov]))
     .filter((m) => m.estado === 'PRIVADO');
+}
+
+// ---- Novedades / pendientes de recepción (migración 008) ----
+
+export interface Novedad {
+  id: string;
+  fecha: string;
+  turno_recepcion: TurnoRecepcion;
+  recepcionista: string;
+  texto: string;
+  pendiente: boolean;
+  resuelta_at: string | null;
+  created_at: string;
+}
+
+/** Clave de un cierre: fecha + turno + recepcionista (sin mayúsculas ni espacios de más). Igual que en la base. */
+export const claveCierre = (fecha: string, turno: TurnoRecepcion, recepcionista: string | null | undefined) =>
+  `${fecha}|${turno}|${limpiar(recepcionista ?? '').toLowerCase()}`;
+
+export const claveNovedad = (n: Pick<Novedad, 'fecha' | 'turno_recepcion' | 'recepcionista'>) => claveCierre(n.fecha, n.turno_recepcion, n.recepcionista);
+
+export const novedadActiva = (n: Novedad) => n.pendiente && !n.resuelta_at;
+
+export const NOVEDAD_MAX = 280;
+
+/** Texto normalizado para buscar: sin tildes, sin mayúsculas, espacios simples. */
+export const normalizarBusqueda = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * ¿El movimiento coincide con la búsqueda? Busca en categoría, descripción, recepcionista,
+ * medio de pago, turno y en la novedad de su cierre. Cada palabra tiene que aparecer.
+ */
+export function coincideBusqueda(m: MovimientoInterno, consulta: string, novedad?: string): boolean {
+  const palabras = normalizarBusqueda(consulta).split(' ').filter(Boolean);
+  if (!palabras.length) return true;
+  const texto = normalizarBusqueda(
+    [
+      m.categoria,
+      m.descripcion,
+      m.recepcionista,
+      MEDIO_PAGO_LABEL[m.medio_pago],
+      m.turno_recepcion ? TURNO_RECEPCION_LABEL[m.turno_recepcion] : null,
+      novedad,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+  return palabras.every((p) => texto.includes(p));
 }
