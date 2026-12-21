@@ -286,6 +286,72 @@ export function internoDesdeForm(f: MovimientoInternoForm): NuevoMovimientoInter
   };
 }
 
+// ---- Orden y agrupación de la lista de un día ----
+
+const ORDEN_TURNO: Record<TurnoRecepcion, number> = { MANANA: 0, TARDE: 1, NOCHE: 2 };
+/** Dentro de un cierre: primero el efectivo, después lo digital. */
+const ORDEN_MEDIO: Record<MedioPago, number> = { EFECTIVO: 0, TARJETA: 1, MERCADO_PAGO: 2, TRANSFERENCIA: 3 };
+
+export type BloqueDia =
+  | {
+      tipo: 'cierre';
+      clave: string;
+      turno: TurnoRecepcion;
+      recepcionista: string | null;
+      cantidadTurnos: number | null;
+      total: number;
+      /** Efectivo primero, después tarjeta / Mercado Pago / transferencia. */
+      filas: MovimientoInterno[];
+    }
+  | { tipo: 'suelto'; clave: string; mov: MovimientoInterno };
+
+const porCarga = (a: MovimientoInterno, b: MovimientoInterno) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+
+/**
+ * Ordena los movimientos de UN día para mostrarlos (no cambia nada en la base):
+ * 1. Cierres de recepción agrupados por turno + recepcionista, en orden Mañana → Tarde → Noche.
+ * 2. Otros ingresos (sin turno), por hora de carga.
+ * 3. Egresos, por hora de carga.
+ */
+export function bloquesDelDia(lista: readonly MovimientoInterno[]): BloqueDia[] {
+  const cierres = new Map<string, MovimientoInterno[]>();
+  const otros: MovimientoInterno[] = [];
+  const egresos: MovimientoInterno[] = [];
+  for (const m of lista) {
+    if (m.tipo === 'EGRESO') egresos.push(m);
+    else if (m.turno_recepcion) {
+      const clave = `${m.fecha}|${m.turno_recepcion}|${limpiar(m.recepcionista ?? '').toLowerCase()}`;
+      const g = cierres.get(clave);
+      if (g) g.push(m);
+      else cierres.set(clave, [m]);
+    } else otros.push(m);
+  }
+
+  const bloquesCierre = [...cierres].map(([clave, filas]): { b: BloqueDia; turno: TurnoRecepcion; orden: string } => {
+    filas.sort((a, b) => ORDEN_MEDIO[a.medio_pago] - ORDEN_MEDIO[b.medio_pago] || porCarga(a, b));
+    const cantidades = filas.map((f) => f.cantidad_turnos).filter((c): c is number => c !== null);
+    const primera = filas[0]!;
+    const turno = primera.turno_recepcion!;
+    const b: BloqueDia = {
+      tipo: 'cierre',
+      clave,
+      turno,
+      recepcionista: filas.find((f) => f.recepcionista)?.recepcionista ?? null,
+      // La cantidad va en una sola fila del cierre; si quedó en ambas, no se suma dos veces.
+      cantidadTurnos: cantidades.length ? Math.max(...cantidades) : null,
+      total: filas.reduce((a, f) => a + f.monto, 0),
+      filas,
+    };
+    return { b, turno, orden: [...filas].sort(porCarga)[0]!.created_at };
+  });
+  bloquesCierre.sort((a, b) => ORDEN_TURNO[a.turno] - ORDEN_TURNO[b.turno] || a.orden.localeCompare(b.orden));
+
+  return [
+    ...bloquesCierre.map((x) => x.b),
+    ...[...otros.sort(porCarga), ...egresos.sort(porCarga)].map((mov): BloqueDia => ({ tipo: 'suelto', clave: mov.id, mov })),
+  ];
+}
+
 // ---- Cierre de turno de recepción (la fila de "Ingresos" de la planilla) ----
 
 export interface CierreForm {

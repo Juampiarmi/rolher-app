@@ -8,6 +8,7 @@ import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
 import { eliminarMovimientoInterno, fetchMovimientosInternos } from '@/lib/hotelData';
 import {
+  bloquesDelDia,
   cajaACsv,
   MEDIOS_DIGITALES,
   porDia,
@@ -279,6 +280,70 @@ export function CajaInterna() {
     });
   };
 
+  function acciones(m: MovimientoInterno, etiqueta: string) {
+    const declarado = m.estado === 'DECLARADO';
+    return (
+      <>
+        {declarado ? (
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
+              <BadgeCheck className="h-4 w-4" aria-hidden /> Declarado ✓
+            </span>
+            <span className="text-slate-500">
+              En RolHer {formatMoneda(m.monto_declarado ?? m.monto)}
+              {m.declarado_at ? ` · ${formatFecha(m.declarado_at.slice(0, 10))}` : ''}
+            </span>
+          </p>
+        ) : borrando === m.id ? (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Confirmar eliminación">
+            <span className="text-sm font-medium text-rose-700">¿Eliminar este movimiento?</span>
+            <button type="button" onClick={() => void eliminar(m)} className="btn h-11 bg-rose-600 px-4 text-sm text-white hover:bg-rose-700">
+              Sí, eliminar
+            </button>
+            <button type="button" onClick={() => setBorrando(null)} className="btn-secondary h-11 px-4 text-sm">
+              No
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+              <Lock className="h-3.5 w-3.5" aria-hidden /> Privado
+            </span>
+            <button
+              type="button"
+              onClick={() => setDeclarar(m)}
+              className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-100 sm:flex-none"
+            >
+              <Send className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="truncate">Declarar en RolHer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm({ abierto: true, editar: m })}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              aria-label={`Editar ${etiqueta}`}
+            >
+              <Pencil className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setBorrando(m.id)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+              aria-label={`Eliminar ${etiqueta}`}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+        {!declarado && m.declarado_at && (
+          <p className="mt-2 text-xs text-amber-800">
+            Se había declarado el {formatFecha(m.declarado_at.slice(0, 10))}, pero el movimiento oficial se eliminó en RolHer.
+          </p>
+        )}
+      </>
+    );
+  }
+
   async function eliminar(m: MovimientoInterno) {
     const res = await eliminarMovimientoInterno(m.id);
     setBorrando(null);
@@ -481,91 +546,63 @@ export function CajaInterna() {
                 )}
               </header>
               <ul className="space-y-2">
-                {lista.map((m) => {
-                  const declarado = m.estado === 'DECLARADO';
-                  return (
-                    <li key={m.id} className="card p-3.5">
-                      <div className="flex items-start justify-between gap-3">
+                {bloquesDelDia(lista).map((b) =>
+                  b.tipo === 'cierre' ? (
+                    <li key={b.clave} className="card overflow-hidden p-0">
+                      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-900">
-                            {m.turno_recepcion ? `Cierre turno ${TURNO_RECEPCION_LABEL[m.turno_recepcion].toLowerCase()}` : m.categoria}
+                            {[TURNO_RECEPCION_LABEL[b.turno], b.recepcionista, b.cantidadTurnos ? `${b.cantidadTurnos} turnos` : null].filter(Boolean).join(' · ')}
                           </p>
+                          <p className="text-xs text-slate-500">Cierre de recepción</p>
+                        </div>
+                        <p className="shrink-0 text-right tabular-nums">
+                          <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">Total</span>
+                          <span className="font-semibold text-emerald-700">+{formatMoneda(b.total)}</span>
+                        </p>
+                      </div>
+                      <ul className="divide-y divide-slate-100">
+                        {b.filas.map((m) => (
+                          <li key={m.id} className="px-3.5 py-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-1.5 font-medium text-slate-800">
+                                  {m.medio_pago === 'EFECTIVO' ? (
+                                    <Banknote className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                                  ) : (
+                                    <Smartphone className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                                  )}
+                                  <span className="truncate">{MEDIO_PAGO_LABEL[m.medio_pago]}</span>
+                                </p>
+                                {m.descripcion && <p className="truncate text-sm text-slate-500">{m.descripcion}</p>}
+                              </div>
+                              <p className="shrink-0 font-semibold tabular-nums text-emerald-700">+{formatMoneda(m.monto)}</p>
+                            </div>
+                            {acciones(m, `${MEDIO_PAGO_LABEL[m.medio_pago].toLowerCase()} turno ${TURNO_RECEPCION_LABEL[b.turno].toLowerCase()}`)}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ) : (
+                    <li key={b.clave} className="card p-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{b.mov.categoria}</p>
                           <p className="truncate text-sm text-slate-500">
-                            {[
-                              m.recepcionista,
-                              m.cantidad_turnos ? `${m.cantidad_turnos} turnos` : null,
-                              m.descripcion,
-                              MEDIO_PAGO_LABEL[m.medio_pago],
-                            ]
+                            {[b.mov.recepcionista, b.mov.cantidad_turnos ? `${b.mov.cantidad_turnos} turnos` : null, b.mov.descripcion, MEDIO_PAGO_LABEL[b.mov.medio_pago]]
                               .filter(Boolean)
                               .join(' · ')}
                           </p>
                         </div>
-                        <p className={`shrink-0 font-semibold tabular-nums ${m.tipo === 'INGRESO' ? 'text-emerald-700' : 'text-orange-700'}`}>
-                          {signo(m) > 0 ? '+' : '−'}
-                          {formatMoneda(m.monto)}
+                        <p className={`shrink-0 font-semibold tabular-nums ${b.mov.tipo === 'INGRESO' ? 'text-emerald-700' : 'text-orange-700'}`}>
+                          {signo(b.mov) > 0 ? '+' : '−'}
+                          {formatMoneda(b.mov.monto)}
                         </p>
                       </div>
-
-                      {declarado ? (
-                        <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                            <BadgeCheck className="h-4 w-4" aria-hidden /> Declarado ✓
-                          </span>
-                          <span className="text-slate-500">
-                            En RolHer {formatMoneda(m.monto_declarado ?? m.monto)}
-                            {m.declarado_at ? ` · ${formatFecha(m.declarado_at.slice(0, 10))}` : ''}
-                          </span>
-                        </p>
-                      ) : borrando === m.id ? (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2" role="group" aria-label="Confirmar eliminación">
-                          <span className="text-sm font-medium text-rose-700">¿Eliminar este movimiento?</span>
-                          <button type="button" onClick={() => void eliminar(m)} className="btn h-11 bg-rose-600 px-4 text-sm text-white hover:bg-rose-700">
-                            Sí, eliminar
-                          </button>
-                          <button type="button" onClick={() => setBorrando(null)} className="btn-secondary h-11 px-4 text-sm">
-                            No
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="mt-2.5 flex items-center gap-2">
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
-                            <Lock className="h-3.5 w-3.5" aria-hidden /> Privado
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setDeclarar(m)}
-                            className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-100 sm:flex-none"
-                          >
-                            <Send className="h-4 w-4 shrink-0" aria-hidden />
-                            <span className="truncate">Declarar en RolHer</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setForm({ abierto: true, editar: m })}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                            aria-label={`Editar ${m.categoria} ${formatMoneda(m.monto)}`}
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBorrando(m.id)}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-700"
-                            aria-label={`Eliminar ${m.categoria} ${formatMoneda(m.monto)}`}
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden />
-                          </button>
-                        </div>
-                      )}
-                      {!declarado && m.declarado_at && (
-                        <p className="mt-2 text-xs text-amber-800">
-                          Se había declarado el {formatFecha(m.declarado_at.slice(0, 10))}, pero el movimiento oficial se eliminó en RolHer.
-                        </p>
-                      )}
+                      {acciones(b.mov, `${b.mov.categoria} ${formatMoneda(b.mov.monto)}`)}
                     </li>
-                  );
-                })}
+                  ),
+                )}
               </ul>
             </section>
           ))}
