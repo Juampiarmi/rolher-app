@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, Loader2, Lock, Save } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { Field } from '@/components/ui';
@@ -16,6 +16,7 @@ import {
   formInternoDesde,
   formInternoVacio,
   internoDesdeForm,
+  MSG_CANTIDAD_OBLIGATORIA,
   recepcionistasFrecuentes,
   TURNO_RECEPCION_LABEL,
   TURNOS_RECEPCION,
@@ -160,11 +161,34 @@ export function MovimientoInternoSheet({
   };
 
   const esCierre = !editar && modo === 'CIERRE';
-  const erroresForm = useMemo(() => validarMovimientoInterno(form), [form]);
+  /** Otra fila del mismo cierre que ya tiene la cantidad de turnos (al editar la fila de tarjeta). */
+  const filaConCantidad = useMemo(() => {
+    if (!editar || form.tipo !== 'INGRESO' || !form.turno_recepcion) return null;
+    const clave = claveCierre(form.fecha, form.turno_recepcion, form.recepcionista);
+    return (
+      existentes.find(
+        (m) => m.id !== editar.id && m.tipo === 'INGRESO' && m.turno_recepcion && m.cantidad_turnos !== null && claveCierre(m.fecha, m.turno_recepcion, m.recepcionista) === clave,
+      ) ?? null
+    );
+  }, [editar, existentes, form.fecha, form.tipo, form.turno_recepcion, form.recepcionista]);
+  const erroresForm = useMemo(() => validarMovimientoInterno(form, { cantidadEnOtraFila: Boolean(filaConCantidad) }), [form, filaConCantidad]);
+  const detallesRef = useRef<HTMLDetailsElement>(null);
+  /** Lleva el foco al campo de cantidad de turnos (abre "Datos de recepción" si hace falta). */
+  const enfocarCantidad = (campo: string) => {
+    if (detallesRef.current) detallesRef.current.open = true;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id(campo));
+      el?.focus();
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  };
   const erroresCierre = useMemo(() => validarCierre(cierre), [cierre]);
   const ver = (c: string) => intento || tocados[c];
-  const errF = (c: keyof MovimientoInternoForm) => (ver(c) ? erroresForm[c] : undefined);
-  const errC = (c: keyof CierreForm) => (ver(`c-${c}`) ? erroresCierre[c] : undefined);
+  // "Falta la cantidad" se muestra recién al intentar guardar: si apareciera al salir del campo,
+  // empujaría el botón Guardar justo cuando se lo toca.
+  const visible = (msg: string | undefined, c: string) => (intento || (tocados[c] && msg !== MSG_CANTIDAD_OBLIGATORIA) ? msg : undefined);
+  const errF = (c: keyof MovimientoInternoForm) => (ver(c) ? visible(erroresForm[c], c) : undefined);
+  const errC = (c: keyof CierreForm) => (ver(`c-${c}`) ? visible(erroresCierre[c], `c-${c}`) : undefined);
   const tocar = (c: string) => setTocados((t) => ({ ...t, [c]: true }));
   const setF = <K extends keyof MovimientoInternoForm>(k: K, v: MovimientoInternoForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setC = <K extends keyof CierreForm>(k: K, v: CierreForm[K]) => setCierre((f) => ({ ...f, [k]: v }));
@@ -190,7 +214,10 @@ export function MovimientoInternoSheet({
     if (guardando) return;
     setErrorServidor(null);
     if (esCierre) {
-      if (!sinErrores(erroresCierre)) return;
+      if (!sinErrores(erroresCierre)) {
+        if (erroresCierre.cantidad) enfocarCantidad('c-cant');
+        return;
+      }
       setGuardando(true);
       const res = await guardarCierre(filasDesdeCierre(cierre));
       setGuardando(false);
@@ -200,7 +227,10 @@ export function MovimientoInternoSheet({
         await guardarNota({ fecha: cierre.fecha, turno_recepcion: cierre.turno, recepcionista: cierre.recepcionista });
       }
     } else {
-      if (!sinErrores(erroresForm)) return;
+      if (!sinErrores(erroresForm)) {
+        if (erroresForm.cantidad_turnos) enfocarCantidad('cant');
+        return;
+      }
       setGuardando(true);
       const res = await guardarMovimientoInterno(internoDesdeForm(form), editar?.id);
       setGuardando(false);
@@ -354,9 +384,14 @@ export function MovimientoInternoSheet({
                   className={`input tabular-nums ${errC('tarjeta') ? 'input-error' : ''}`}
                 />
               </Field>
-              <Field label="Cantidad de turnos" htmlFor={id('c-cant')} error={errC('cantidad')}>
+              <Field label="Cantidad de turnos" htmlFor={id('c-cant')} error={errC('cantidad')} required>
                 <input
                   id={id('c-cant')}
+                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(errC('cantidad'))}
+                  aria-describedby={errC('cantidad') ? `${id('c-cant')}-error` : undefined}
+                  min={0}
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="Ej. 12"
@@ -468,7 +503,7 @@ export function MovimientoInternoSheet({
             </div>
 
             {form.tipo === 'INGRESO' && (editar?.turno_recepcion || editar?.recepcionista || modo === 'INGRESO') && (
-              <details className="rounded-xl border border-slate-200/80 bg-white/60 px-3" open={Boolean(editar?.turno_recepcion)}>
+              <details ref={detallesRef} className="rounded-xl border border-slate-200/80 bg-white/60 px-3" open={Boolean(editar?.turno_recepcion)}>
                 <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-slate-700">Datos de recepción (opcional)</summary>
                 <div className="space-y-4 pb-3">
                   <TurnoRecepcionPicker value={form.turno_recepcion} onChange={(v) => setF('turno_recepcion', v)} opcional />
@@ -485,9 +520,18 @@ export function MovimientoInternoSheet({
                       />
                       {listaRecepcionistas}
                     </Field>
-                    <Field label="Cantidad de turnos" htmlFor={id('cant')} error={errF('cantidad_turnos')}>
+                    <Field
+                      label="Cantidad de turnos"
+                      htmlFor={id('cant')}
+                      error={errF('cantidad_turnos')}
+                      required={Boolean(form.turno_recepcion) && !filaConCantidad}
+                      hint={filaConCantidad ? `Ya está en la fila de ${MEDIO_PAGO_LABEL[filaConCantidad.medio_pago].toLowerCase()}: ${filaConCantidad.cantidad_turnos} turnos.` : undefined}
+                    >
                       <input
                         id={id('cant')}
+                        aria-invalid={Boolean(errF('cantidad_turnos'))}
+                        aria-describedby={errF('cantidad_turnos') ? `${id('cant')}-error` : undefined}
+                        placeholder={filaConCantidad ? 'Opcional' : 'Ej. 12'}
                         inputMode="numeric"
                         autoComplete="off"
                         value={form.cantidad_turnos}

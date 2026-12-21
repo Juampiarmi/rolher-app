@@ -251,7 +251,16 @@ function parseCantidad(raw: string): number | null | 'invalida' {
 
 const limpiar = (s: string) => s.trim().replace(/\s+/g, ' ');
 
-export function validarMovimientoInterno(f: MovimientoInternoForm): Errores<keyof MovimientoInternoForm> {
+export const MSG_CANTIDAD_OBLIGATORIA = 'Ingresá la cantidad de turnos para guardar (0 si no hubo).';
+
+/**
+ * `cantidadEnOtraFila`: la cantidad de turnos de ese cierre ya está en su otra fila (la de efectivo);
+ * entonces no se exige acá, para no contarla dos veces en el resumen.
+ */
+export function validarMovimientoInterno(
+  f: MovimientoInternoForm,
+  opts: { cantidadEnOtraFila?: boolean } = {},
+): Errores<keyof MovimientoInternoForm> {
   const e: Errores<keyof MovimientoInternoForm> = {};
   if (!parseISODate(f.fecha)) e.fecha = 'Elegí una fecha válida.';
   const cat = limpiar(f.categoria);
@@ -264,7 +273,10 @@ export function validarMovimientoInterno(f: MovimientoInternoForm): Errores<keyo
   if (f.descripcion.trim().length > 280) e.descripcion = 'Máximo 280 caracteres.';
   if (f.tipo === 'INGRESO') {
     if (limpiar(f.recepcionista).length > 40) e.recepcionista = 'Máximo 40 caracteres.';
-    if (parseCantidad(f.cantidad_turnos) === 'invalida') e.cantidad_turnos = 'Número entero (ej. 12).';
+    const cant = parseCantidad(f.cantidad_turnos);
+    if (cant === 'invalida') e.cantidad_turnos = 'Número entero, 0 o más (ej. 12).';
+    // En una fila de cierre de recepción la cantidad de turnos es obligatoria.
+    else if (cant === null && f.turno_recepcion && !opts.cantidadEnOtraFila) e.cantidad_turnos = MSG_CANTIDAD_OBLIGATORIA;
   }
   return e;
 }
@@ -390,7 +402,9 @@ export function validarCierre(f: CierreForm): Errores<keyof CierreForm> {
   if (ef === 'invalido') e.efectivo = 'Monto inválido (ej. 237.500).';
   if (ta === 'invalido') e.tarjeta = 'Monto inválido (ej. 54.500).';
   if (ef !== 'invalido' && ta !== 'invalido' && !(ef ?? 0) && !(ta ?? 0)) e.efectivo = 'Cargá el efectivo, la tarjeta o ambos.';
-  if (parseCantidad(f.cantidad) === 'invalida') e.cantidad = 'Número entero (ej. 12).';
+  const cant = parseCantidad(f.cantidad);
+  if (cant === 'invalida') e.cantidad = 'Número entero, 0 o más (ej. 12).';
+  else if (cant === null) e.cantidad = MSG_CANTIDAD_OBLIGATORIA;
   if (f.descripcion.trim().length > 280) e.descripcion = 'Máximo 280 caracteres.';
   return e;
 }
