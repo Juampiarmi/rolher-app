@@ -6,6 +6,7 @@ import { arqueoCaja, BILLETES_ARS, type SaldoCanal } from '@/lib/hotel';
 import { formatMoneda } from '@/lib/format';
 import { etiquetaMesLarga } from '@/lib/almanaque';
 import { parseMonto } from '@/lib/validation';
+import { GEA_VIDRIO } from '@/components/hotel/GeaMarca';
 
 const claveFondo = (mes: string) => `gea-arqueo-fondo-${mes}`;
 const leer = (k: string) => {
@@ -62,7 +63,7 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
           : null;
 
   return (
-    <section className="card overflow-hidden">
+    <section className={`${GEA_VIDRIO} overflow-hidden`}>
       <button
         type="button"
         onClick={() => setAbierto((a) => !a)}
@@ -75,7 +76,7 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-slate-900">Arqueo de caja</span>
-          <span className="block truncate text-sm text-slate-500">
+          <span className="block truncate text-sm tabular-nums text-slate-500">
             {res && tono ? tono.titulo : `Efectivo registrado ${formatMoneda(registrado)} · contá y compará`}
           </span>
         </span>

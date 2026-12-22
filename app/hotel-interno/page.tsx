@@ -1,12 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CalendarDays, Lock, ShieldCheck, Wallet } from 'lucide-react';
+import { CalendarDays, Lock, Wallet } from 'lucide-react';
 import { LoadingState } from '@/components/ui';
 import { ConfigBanner } from '@/components/ConfigBanner';
 import { CajaInterna } from '@/components/hotel/CajaInterna';
 import { TurnosMucamas } from '@/components/hotel/TurnosMucamas';
-import { GeaEncabezado } from '@/components/hotel/GeaMarca';
 import { SinAccesoHotel } from '@/components/hotel/SinAccesoHotel';
 import { useEstadoAccesoHotel } from '@/lib/useAccesoHotel';
 
@@ -39,17 +38,20 @@ export default function HotelInternoPage() {
 
   return (
     <>
-      <GeaEncabezado
-        subtitulo="Caja diaria y turnos del hotel. Privado: no suma en RolHer hasta que lo declares."
-        accion={
-          <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/70 px-3 text-xs font-semibold text-stone-700 ring-1 ring-inset ring-[#D8CDBE]">
-            <ShieldCheck className="h-4 w-4 text-[#2D2C2A]" aria-hidden /> Acceso privado · hotel_admin
-          </span>
-        }
+      {/* Fondo ambiental de GEA: crema muy claro con un toque imperceptible de luz rosa. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(56rem 32rem at 100% -6%, rgba(255,51,133,0.05), transparent 65%), radial-gradient(40rem 28rem at -10% 30%, rgba(233,225,214,0.55), transparent 70%), linear-gradient(180deg, #FBF8F4 0%, #F7F2EC 55%, #F4EEE6 100%)',
+        }}
       />
+      {/* La marca ya está en la barra superior: el título queda para lectores de pantalla. */}
+      <h1 className="sr-only">GEA Suites · Sistema interno: caja diaria y turnos del hotel</h1>
       <ConfigBanner />
 
-      <div className="glass mb-5 grid grid-cols-2 gap-1 rounded-2xl border p-1" role="tablist" aria-label="Secciones del hotel">
+      <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-white/70 bg-white/70 p-1 shadow-sm backdrop-blur-md" role="tablist" aria-label="Secciones del hotel">
         {PESTANAS.map(({ v, label, icon: Icon }) => {
           const on = pestana === v;
           return (

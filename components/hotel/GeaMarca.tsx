@@ -13,6 +13,10 @@ export const GEA = {
   rosa: '#FF3385',
 } as const;
 
+/** Vidrio esmerilado de GEA (tarjetas sobre el fondo crema). Sin color de fondo: se suma aparte. */
+export const GEA_VIDRIO_BASE = 'rounded-2xl border border-white/70 shadow-sm backdrop-blur-md';
+export const GEA_VIDRIO = `${GEA_VIDRIO_BASE} bg-white/75`;
+
 /*
  * Logo de GEA (vector redibujado del logo original): una "G" circular abierta arriba a la
  * izquierda con el travesaño al medio, una "E" de tres barras y una "A" en arco con pies hacia

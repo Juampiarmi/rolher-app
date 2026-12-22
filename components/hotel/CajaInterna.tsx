@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Lock, NotebookPen, Pencil, Plus, Search, Send, Smartphone, Trash2, Wallet, X } from 'lucide-react';
-import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { GEA_VIDRIO, GEA_VIDRIO_BASE } from '@/components/hotel/GeaMarca';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
@@ -47,6 +48,11 @@ const FILTROS: { v: Filtro; label: string }[] = [
   { v: 'DECLARADO', label: 'Declarados' },
 ];
 
+/** Tarjeta de vidrio esmerilado (reemplaza a Card dentro de GEA). */
+function Vidrio({ className = '', children }: { className?: string; children: ReactNode }) {
+  return <div className={`${GEA_VIDRIO} ${className}`}>{children}</div>;
+}
+
 const rangoMes = (mes: string) => ({ desde: `${mes}-01`, hasta: sumarDias(`${moverMes(mes, 1)}-01`, -1) });
 const signo = (m: MovimientoInterno) => (m.tipo === 'INGRESO' ? m.monto : -m.monto);
 
@@ -84,14 +90,18 @@ const montoClase = (n: number) => (n < 0 ? 'text-rose-600' : 'text-slate-900');
 function SaldoHero({ s, mes }: { s: SaldoPorCanal; mes: string }) {
   const digitales = MEDIOS_DIGITALES.filter((m) => s.porMedio[m].ingresos || s.porMedio[m].egresos);
   const linea = (c: SaldoCanal) => (
-    <p className="mt-1 text-xs tabular-nums text-stone-500">
-      <span className="text-emerald-700">+{formatMoneda(c.ingresos)}</span> · <span className="text-orange-700">−{formatMoneda(c.egresos)}</span>
+    <p className="mt-1 flex flex-wrap gap-x-1.5 text-xs tabular-nums text-stone-500">
+      <span className="whitespace-nowrap text-emerald-700">+{formatMoneda(c.ingresos)}</span>
+      <span className="whitespace-nowrap text-orange-700">−{formatMoneda(c.egresos)}</span>
     </p>
   );
   return (
     <section aria-label={`Saldo de ${etiquetaMesLarga(mes)}`} className="grid grid-cols-2 gap-3 lg:grid-cols-3">
       <div className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#2D2C2A] p-4 text-white shadow-card lg:col-span-1">
         <span className="absolute inset-x-0 top-0 h-1 bg-[#FF3385]" aria-hidden />
+        {/* Brillo sutil: da profundidad sin competir con el monto. */}
+        <span className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden />
+        <span className="pointer-events-none absolute inset-x-0 top-1 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" aria-hidden />
         <p className="flex items-center gap-1.5 text-sm font-medium text-stone-300">
           <Wallet className="h-4 w-4" aria-hidden /> Saldo total · <span className="first-letter:uppercase">{etiquetaMesLarga(mes)}</span>
         </p>
@@ -102,14 +112,14 @@ function SaldoHero({ s, mes }: { s: SaldoPorCanal; mes: string }) {
           Efectivo {formatMoneda(s.efectivo.saldo)} + digital {formatMoneda(s.digital.saldo)}
         </p>
       </div>
-      <div className="min-w-0 rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/80 p-4 backdrop-blur">
+      <div className={`min-w-0 p-4 ${GEA_VIDRIO}`}>
         <p className="flex items-center gap-1.5 text-sm font-medium text-stone-600">
           <Banknote className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">Efectivo</span>
         </p>
         <p className={`mt-1 truncate text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${montoClase(s.efectivo.saldo)}`}>{formatMoneda(s.efectivo.saldo)}</p>
         {linea(s.efectivo)}
       </div>
-      <div className="min-w-0 rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/80 p-4 backdrop-blur">
+      <div className={`min-w-0 p-4 ${GEA_VIDRIO}`}>
         <p className="flex items-center gap-1.5 text-sm font-medium text-stone-600">
           <Smartphone className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">Digital / MP</span>
         </p>
@@ -126,16 +136,31 @@ function SaldoHero({ s, mes }: { s: SaldoPorCanal; mes: string }) {
 const pct = (n: number, total: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : '—');
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** Resumen mensual (equivale a la hoja "Resumen mensual" de la planilla, con promedios por día real). */
-function ResumenMensual({ r, mes, egresos }: { r: ResumenMes; mes: string; egresos: number }) {
-  const medios = MEDIOS_PAGO.filter((m) => r.ingresosPorMedio[m] > 0);
+/** Barra de proporción fina (decorativa: el porcentaje ya está escrito al lado). */
+function Barra({ valor, total, tono }: { valor: number; total: number; tono: string }) {
+  const ancho = total > 0 ? Math.min(100, Math.max(2, (valor / total) * 100)) : 0;
   return (
-    <Card className="p-4">
+    <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-stone-200/70" aria-hidden>
+      <div className={`h-full rounded-full ${tono}`} style={{ width: `${ancho}%` }} />
+    </div>
+  );
+}
+
+/** Resumen mensual (equivale a la hoja "Resumen mensual" de la planilla, con promedios por día real). */
+function ResumenMensual({ r, mes }: { r: ResumenMes; mes: string }) {
+  const medios = MEDIOS_PAGO.filter((m) => r.ingresosPorMedio[m] > 0);
+  // Los retiros de socio son gastos personales: van aparte para no inflar el % de gastos del hotel.
+  const operativos = r.egresosPorCategoria.filter((c) => !c.retiro);
+  const retiros = r.egresosPorCategoria.filter((c) => c.retiro);
+  const totalOperativo = operativos.reduce((a, c) => a + c.monto, 0);
+  const totalRetiros = retiros.reduce((a, c) => a + c.monto, 0);
+  return (
+    <Vidrio className="p-4 sm:p-5">
       <h3 className="text-base font-semibold first-letter:uppercase text-slate-900">Resumen de {etiquetaMesLarga(mes)}</h3>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
         {medios.map((m) => (
           <div key={m} className="min-w-0">
-            <dt className="text-xs font-medium text-slate-500">
+            <dt className="text-xs font-medium tabular-nums text-slate-500">
               {MEDIO_PAGO_LABEL[m]} · {pct(r.ingresosPorMedio[m], r.ingresos)}
             </dt>
             <dd className="truncate font-semibold tabular-nums text-slate-900">{formatMoneda(r.ingresosPorMedio[m])}</dd>
@@ -146,74 +171,80 @@ function ResumenMensual({ r, mes, egresos }: { r: ResumenMes; mes: string; egres
           <dd className="font-semibold tabular-nums text-slate-900">{r.turnos.toLocaleString('es-AR')}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-medium text-slate-500">Promedio diario ({r.dias} días)</dt>
-          <dd className="truncate font-semibold tabular-nums text-slate-900">{formatMoneda(r.promedioDiario)}</dd>
+          <dt className="text-xs font-medium tabular-nums text-slate-500">Promedio diario ({r.dias} días)</dt>
+          <dd className="truncate font-semibold tabular-nums text-slate-900">{formatMoneda(Math.round(r.promedioDiario))}</dd>
         </div>
         {r.mejorDia && (
           <div className="min-w-0">
-            <dt className="text-xs font-medium text-slate-500">Mejor día · {fechaCorta(r.mejorDia.fecha)}</dt>
+            <dt className="text-xs font-medium tabular-nums text-slate-500">Mejor día · {fechaCorta(r.mejorDia.fecha)}</dt>
             <dd className="truncate font-semibold tabular-nums text-emerald-700">{formatMoneda(r.mejorDia.monto)}</dd>
           </div>
         )}
         {r.peorDia && (
           <div className="min-w-0">
-            <dt className="text-xs font-medium text-slate-500">Día más flojo · {fechaCorta(r.peorDia.fecha)}</dt>
+            <dt className="text-xs font-medium tabular-nums text-slate-500">Día más flojo · {fechaCorta(r.peorDia.fecha)}</dt>
             <dd className="truncate font-semibold tabular-nums text-slate-700">{formatMoneda(r.peorDia.monto)}</dd>
           </div>
         )}
       </dl>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0">
-          <h4 className="mb-1.5 text-sm font-semibold text-slate-700">Ingresos por recepcionista</h4>
+          <h4 className="mb-2.5 flex items-baseline justify-between gap-2 text-sm font-semibold text-slate-700">
+            Ingresos por recepcionista
+            <span className="text-xs font-medium tabular-nums text-slate-500">{formatMoneda(r.ingresos)}</span>
+          </h4>
           {r.porRecepcionista.length ? (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-slate-500">
-                  <th className="py-1 font-medium">Recepcionista</th>
-                  <th className="py-1 text-right font-medium">Turnos</th>
-                  <th className="py-1 text-right font-medium">Ingresos</th>
-                  <th className="py-1 text-right font-medium">%</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {r.porRecepcionista.map((x) => (
-                  <tr key={x.nombre}>
-                    <td className="max-w-0 truncate py-1.5 pr-2 text-slate-800">{x.nombre}</td>
-                    <td className="py-1.5 text-right tabular-nums text-slate-600">{x.turnos || '—'}</td>
-                    <td className="py-1.5 text-right font-medium tabular-nums text-slate-900">{formatMoneda(x.ingresos)}</td>
-                    <td className="py-1.5 pl-2 text-right tabular-nums text-slate-500">{pct(x.ingresos, r.ingresos)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="space-y-3">
+              {r.porRecepcionista.map((x) => (
+                <li key={x.nombre}>
+                  <div className="flex items-baseline gap-3 text-sm">
+                    <span className="min-w-0 flex-1 truncate text-slate-800">{x.nombre}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-slate-500">{x.turnos ? `${x.turnos} turnos` : '—'}</span>
+                    <span className="shrink-0 text-right font-medium tabular-nums text-slate-900">{formatMoneda(x.ingresos)}</span>
+                    <span className="w-9 shrink-0 text-right text-xs tabular-nums text-slate-500">{pct(x.ingresos, r.ingresos)}</span>
+                  </div>
+                  <Barra valor={x.ingresos} total={r.ingresos} tono="bg-[#2D2C2A]/70" />
+                </li>
+              ))}
+            </ul>
           ) : (
             <p className="text-sm text-slate-500">Cargá los cierres con recepcionista para ver el ranking.</p>
           )}
         </div>
         <div className="min-w-0">
-          <h4 className="mb-1.5 text-sm font-semibold text-slate-700">Egresos por categoría</h4>
-          {r.egresosPorCategoria.length ? (
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-slate-100">
-                {r.egresosPorCategoria.map((c) => (
-                  <tr key={c.categoria}>
-                    <td className="break-words py-1.5 pr-2 text-slate-800">
-                      {c.categoria}
-                      {c.retiro && <span className="block text-xs text-slate-500">Personal, no es gasto del hotel</span>}
-                    </td>
-                    <td className="py-1.5 text-right font-medium tabular-nums text-slate-900">{formatMoneda(c.monto)}</td>
-                    <td className="w-12 py-1.5 pl-2 text-right tabular-nums text-slate-500">{pct(c.monto, egresos)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <h4 className="mb-2.5 flex items-baseline justify-between gap-2 text-sm font-semibold text-slate-700">
+            Gastos operativos por categoría
+            <span className="text-xs font-medium tabular-nums text-slate-500">{formatMoneda(totalOperativo)}</span>
+          </h4>
+          {operativos.length ? (
+            <ul className="space-y-3">
+              {operativos.map((c) => (
+                <li key={c.categoria}>
+                  <div className="flex items-baseline gap-3 text-sm">
+                    <span className="min-w-0 flex-1 break-words text-slate-800">{c.categoria}</span>
+                    <span className="shrink-0 text-right font-medium tabular-nums text-slate-900">{formatMoneda(c.monto)}</span>
+                    <span className="w-9 shrink-0 text-right text-xs tabular-nums text-slate-500">{pct(c.monto, totalOperativo)}</span>
+                  </div>
+                  <Barra valor={c.monto} total={totalOperativo} tono="bg-orange-600/60" />
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-sm text-slate-500">Sin egresos en el mes.</p>
+            <p className="text-sm text-slate-500">Sin gastos operativos en el mes.</p>
+          )}
+          {totalRetiros > 0 && (
+            <div className="mt-4 rounded-xl border border-[#D8CDBE]/80 bg-[#F3EEE7]/70 px-3.5 py-3">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium text-stone-800">Retiro de socio</span>
+                <span className="shrink-0 font-semibold tabular-nums text-stone-800">{formatMoneda(totalRetiros)}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-stone-500">Gasto personal: no es gasto del hotel y no entra en los porcentajes de arriba.</p>
+            </div>
           )}
         </div>
       </div>
-    </Card>
+    </Vidrio>
   );
 }
 
@@ -311,6 +342,35 @@ export function CajaInterna() {
   const canales = useMemo(() => saldoPorCanal(movs), [movs]);
   const dias = useMemo(() => porDia(visibles), [visibles]);
   const resumen = useMemo(() => resumenMes(movs), [movs]);
+  /** Lo que falta declarar, separado en ingresos y egresos (no se mezclan en un solo número). */
+  const puente = useMemo(() => {
+    const r = { ingresos: 0, egresos: 0, nIngresos: 0, nEgresos: 0, dias: 0 };
+    const dias = new Set<string>();
+    for (const m of movs) {
+      if (m.estado !== 'PRIVADO') continue;
+      dias.add(m.fecha);
+      if (m.tipo === 'INGRESO') {
+        r.ingresos += m.monto;
+        r.nIngresos++;
+      } else {
+        r.egresos += m.monto;
+        r.nEgresos++;
+      }
+    }
+    r.dias = dias.size;
+    return r;
+  }, [movs]);
+  /** Días con egresos y $0 de ingresos (sin cierres de recepción), sobre todo lo cargado ese día. */
+  const diasSinCierres = useMemo(() => {
+    const t = new Map<string, { i: number; e: number }>();
+    for (const m of movs) {
+      const x = t.get(m.fecha) ?? { i: 0, e: 0 };
+      if (m.tipo === 'INGRESO') x.i += m.monto;
+      else x.e += m.monto;
+      t.set(m.fecha, x);
+    }
+    return new Set([...t].filter(([, x]) => x.i === 0 && x.e > 0).map(([f]) => f));
+  }, [movs]);
   const esMesActual = mes === claveMes(hoy);
   const diaPorDefecto = dias.find((d) => d.fecha === hoy)?.fecha ?? dias[0]?.fecha;
   // Con búsqueda activa, todos los días con coincidencias se abren solos.
@@ -468,40 +528,52 @@ export function CajaInterna() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {esMesActual && (
-          <Card className="p-4">
+          <Vidrio className="p-4">
             <p className="mb-2 text-sm font-semibold text-slate-700">Hoy · {formatFecha(hoy)}</p>
             <Totales t={totHoy} />
-          </Card>
+          </Vidrio>
         )}
-        <Card className={`p-4 ${esMesActual ? '' : 'lg:col-span-2'}`}>
+        <Vidrio className={`p-4 ${esMesActual ? '' : 'lg:col-span-2'}`}>
           <p className="mb-2 text-sm font-semibold first-letter:uppercase text-slate-700">
             {etiquetaMesLarga(mes)} · {totMes.cantidad} {totMes.cantidad === 1 ? 'movimiento' : 'movimientos'}
           </p>
           <Totales t={totMes} />
-        </Card>
-        <Card className="p-4">
-          <p className="mb-2 text-sm font-semibold text-slate-700">Puente con RolHer</p>
-          <dl className="grid grid-cols-2 gap-2">
+        </Vidrio>
+        <Vidrio className="p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-700">Puente con RolHer</p>
+            <p className="text-xs tabular-nums text-slate-500">
+              {puente.dias ? `${puente.dias} ${puente.dias === 1 ? 'día' : 'días'} por declarar` : movs.length ? 'Todo declarado ✓' : ''}
+            </p>
+          </div>
+          <dl className="grid grid-cols-3 gap-2">
             <div className="min-w-0">
-              <dt className="flex items-center gap-1 text-xs font-medium text-slate-500">
-                <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> Declarado ({totMes.declarados})
+              <dt className="flex items-center gap-1 text-xs font-medium tabular-nums text-slate-500">
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden /> Declarado ({totMes.declarados})
               </dt>
               <dd className="truncate font-semibold tabular-nums text-slate-900">{formatMoneda(totMes.montoDeclarado)}</dd>
             </div>
             <div className="min-w-0">
-              <dt className="flex items-center gap-1 text-xs font-medium text-slate-500">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> Privado ({totMes.privados})
+              <dt className="flex items-center gap-1 text-xs font-medium tabular-nums text-slate-500">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Ingresos ({puente.nIngresos})
               </dt>
-              <dd className="truncate font-semibold tabular-nums text-slate-900">{formatMoneda(totMes.montoPrivado)}</dd>
+              <dd className="truncate font-semibold tabular-nums text-emerald-700">{formatMoneda(puente.ingresos)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="flex items-center gap-1 text-xs font-medium tabular-nums text-slate-500">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden /> Egresos ({puente.nEgresos})
+              </dt>
+              <dd className="truncate font-semibold tabular-nums text-orange-700">{formatMoneda(puente.egresos)}</dd>
             </div>
           </dl>
-        </Card>
+          <p className="mt-1.5 text-xs text-slate-500">Ingresos y egresos todavía privados (sin declarar).</p>
+        </Vidrio>
       </div>
 
       <ArqueoCaja efectivo={canales.efectivo} mes={mes} />
 
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-      <div className="glass grid grid-cols-3 gap-1 rounded-2xl border p-1 lg:flex-1" role="radiogroup" aria-label="Ver movimientos">
+      <div className={`grid grid-cols-3 gap-1 p-1 lg:flex-1 ${GEA_VIDRIO}`} role="radiogroup" aria-label="Ver movimientos">
         {VISTAS.map(({ v, label }) => {
           const on = vista === v;
           return (
@@ -563,29 +635,32 @@ export function CajaInterna() {
         </p>
       )}
 
-      <div
-        className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border px-4 py-3 ${
-          vista === 'INGRESO' ? 'border-emerald-200 bg-emerald-50' : vista === 'EGRESO' ? 'border-orange-200 bg-orange-50' : 'border-slate-200/80 bg-white'
-        }`}
-        aria-live="polite"
-      >
-        <p className="text-sm font-medium text-slate-700">
-          {vista === 'INGRESO' ? 'Subtotal ingresos' : vista === 'EGRESO' ? 'Subtotal egresos' : 'Saldo de la vista'}
-          <span className="font-normal text-slate-500">
-            {' '}
-            · {subtotal.cantidad} {subtotal.cantidad === 1 ? 'movimiento' : 'movimientos'}
-            {filtro !== 'TODOS' ? ` ${filtro === 'PRIVADO' ? 'privados' : 'declarados'}` : ''}
-          </span>
-        </p>
-        <p
-          className={`text-lg font-semibold tabular-nums ${
-            vista === 'INGRESO' ? 'text-emerald-700' : vista === 'EGRESO' ? 'text-orange-700' : montoClase(subtotal.monto)
+      {/* En "Todos" sin filtros el saldo ya está en la tarjeta Saldo total: la barra solo aparece si la vista está filtrada. */}
+      {(buscando || vista !== 'TODOS' || filtro !== 'TODOS') && (
+        <div
+          className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border px-4 py-3 ${
+            vista === 'INGRESO' ? 'border-emerald-200 bg-emerald-50/90' : vista === 'EGRESO' ? 'border-orange-200 bg-orange-50/90' : 'border-white/70 bg-white/75 shadow-sm backdrop-blur-md'
           }`}
+          aria-live="polite"
         >
-          {vista === 'INGRESO' ? '+' : vista === 'EGRESO' ? '−' : ''}
-          {formatMoneda(subtotal.monto)}
-        </p>
-      </div>
+          <p className="text-sm font-medium text-slate-700">
+            {vista === 'INGRESO' ? 'Subtotal ingresos' : vista === 'EGRESO' ? 'Subtotal egresos' : 'Saldo de la vista'}
+            <span className="font-normal text-slate-500">
+              {' '}
+              · {subtotal.cantidad} {subtotal.cantidad === 1 ? 'movimiento' : 'movimientos'}
+              {filtro !== 'TODOS' ? ` ${filtro === 'PRIVADO' ? 'privados' : 'declarados'}` : ''}
+            </span>
+          </p>
+          <p
+            className={`text-lg font-semibold tabular-nums ${
+              vista === 'INGRESO' ? 'text-emerald-700' : vista === 'EGRESO' ? 'text-orange-700' : montoClase(subtotal.monto)
+            }`}
+          >
+            {vista === 'INGRESO' ? '+' : vista === 'EGRESO' ? '−' : ''}
+            {formatMoneda(subtotal.monto)}
+          </p>
+        </div>
+      )}
 
       <div className="flex items-center gap-2">
       <div className="-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 pl-4 sm:ml-0 sm:pl-0" role="radiogroup" aria-label="Estado">
@@ -620,7 +695,7 @@ export function CajaInterna() {
       ) : error ? (
         <ErrorState mensaje={error} onRetry={() => void recargar()} />
       ) : dias.length === 0 ? (
-        <Card>
+        <Vidrio>
           <EmptyState
             titulo={
               buscando
@@ -634,7 +709,7 @@ export function CajaInterna() {
               </button>
             }
           />
-        </Card>
+        </Vidrio>
       ) : (
         <div className="space-y-5">
           {dias.map(({ fecha, movs: lista, totales }) => (
@@ -645,7 +720,7 @@ export function CajaInterna() {
                 const balance = vista === 'INGRESO' ? totales.ingresos : vista === 'EGRESO' ? -totales.egresos : totales.saldo;
                 return (
                   <header
-                    className={`glass sticky top-16 z-10 sm:top-[4.5rem] flex items-center gap-2 rounded-2xl border p-1.5 pl-1 ${abierto ? 'mb-2' : ''}`}
+                    className={`sticky top-16 z-10 flex items-center gap-2 border-white/70 bg-white/80 p-1.5 pl-1 sm:top-[4.5rem] ${GEA_VIDRIO_BASE} ${abierto ? 'mb-2' : ''}`}
                   >
                     <button
                       type="button"
@@ -659,6 +734,11 @@ export function CajaInterna() {
                         <span className="flex items-center gap-2">
                           <span className="min-w-0 break-words text-sm font-semibold first-letter:uppercase text-slate-900">{etiquetaDiaLarga(fecha)}</span>
                           {fecha === hoy && <span className="shrink-0 rounded-full bg-[#2D2C2A] px-2 py-0.5 text-[11px] font-semibold text-white">Hoy</span>}
+                          {diasSinCierres.has(fecha) && (
+                            <span className="shrink-0 rounded-full bg-stone-100/90 px-2 py-0.5 text-[11px] font-medium text-stone-600 ring-1 ring-inset ring-stone-200">
+                              Sin cierres
+                            </span>
+                          )}
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums text-slate-500">
                           {vista !== 'EGRESO' && <span className="text-emerald-700">+{formatMoneda(totales.ingresos)}</span>}
@@ -706,7 +786,7 @@ export function CajaInterna() {
               <ul id={`dia-${fecha}`} className="space-y-2">
                 {bloquesDelDia(lista).map((b) =>
                   b.tipo === 'cierre' ? (
-                    <li key={b.clave} className="card overflow-hidden p-0">
+                    <li key={b.clave} className={`overflow-hidden bg-white/80 ${GEA_VIDRIO_BASE}`}>
                       <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
                         <div className="min-w-0">
                           <p className="break-words font-semibold text-slate-900">
@@ -785,7 +865,7 @@ export function CajaInterna() {
                   ) : (
                     <li
                       key={b.clave}
-                      className={`card border-l-4 p-3.5 ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/30' : 'border-l-[#D8CDBE]'}`}
+                      className={`border-l-4 p-3.5 ${GEA_VIDRIO_BASE} ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/70' : 'border-l-[#D8CDBE] bg-white/80'}`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -812,7 +892,7 @@ export function CajaInterna() {
         </div>
       )}
 
-      {movs.length > 0 && <ResumenMensual r={resumen} mes={mes} egresos={totMes.egresos} />}
+      {movs.length > 0 && <ResumenMensual r={resumen} mes={mes} />}
 
       <MovimientoInternoSheet
         abierto={form.abierto}
