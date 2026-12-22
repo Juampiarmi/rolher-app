@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, ChevronLeft, ChevronRight, CopyPlus, MessageCircle, Users, Wand } from 'lucide-react';
-import { Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { GeaToast, Vidrio } from '@/components/hotel/GeaUi';
 import { MucamasSheet } from '@/components/hotel/MucamasSheet';
 import { WhatsappSheet } from '@/components/hotel/WhatsappSheet';
 import { CeldaTurnoSheet, type AccionesCelda, type CeldaElegida } from '@/components/hotel/CeldaTurnoSheet';
@@ -305,16 +306,7 @@ export function TurnosMucamas() {
         </div>
       </div>
 
-      {aviso && (
-        <p
-          role={aviso.tono === 'ok' ? 'status' : 'alert'}
-          className={`rounded-xl border px-4 py-3 text-sm ${
-            aviso.tono === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          {aviso.texto}
-        </p>
-      )}
+      <GeaToast aviso={aviso} onCerrar={() => setAviso(null)} />
 
       {cargando ? (
         <LoadingState texto="Cargando turnos…" />
@@ -327,7 +319,7 @@ export function TurnosMucamas() {
           }}
         />
       ) : visibles.length === 0 ? (
-        <Card>
+        <Vidrio as="section">
           <EmptyState
             titulo="Todavía no hay mucamas"
             texto="Agregá el plantel fijo y las de refuerzo, y armá la semana con “Generar semana”."
@@ -337,7 +329,7 @@ export function TurnosMucamas() {
               </button>
             }
           />
-        </Card>
+        </Vidrio>
       ) : (
         <>
           {/* Celular: un día a la vez; cada mucama con su turno, que se toca para cambiarlo */}
@@ -366,7 +358,7 @@ export function TurnosMucamas() {
               })}
             </div>
 
-            <Card className="p-3">
+            <Vidrio as="section" className="p-3">
               <div className="mb-1 px-1">
                 <h3 className="font-semibold text-slate-900">
                   {DIAS_LARGOS[diaMovil]} {ddmm(dia)}
@@ -411,10 +403,10 @@ export function TurnosMucamas() {
                   </ul>
                 </div>
               ))}
-            </Card>
+            </Vidrio>
 
             {/* Vistazo de la semana completa (solo lectura) */}
-            <Card className="p-3">
+            <Vidrio as="section" className="p-3">
               <p className="mb-2 px-1 text-sm font-semibold text-slate-700">Semana completa</p>
               <table className="w-full table-fixed border-separate border-spacing-0.5 text-center text-xs">
                 <thead>
@@ -456,11 +448,11 @@ export function TurnosMucamas() {
                 ))}
               </table>
               <p className="mt-2 px-1 text-[11px] text-slate-500">M Mañana · T Tarde · TN Tarde-noche · N Noche · D Doble · F Franco · A Ausente · S Suspendida · recuadro verde = refuerzo</p>
-            </Card>
+            </Vidrio>
           </div>
 
           {/* Compu y tablet: grilla completa; cada casillero abre sus opciones */}
-          <Card className="hidden overflow-x-auto p-3 md:block">
+          <Vidrio as="section" className="hidden overflow-x-auto p-3 md:block">
             <table className="w-full table-fixed border-separate border-spacing-1">
               <thead>
                 <tr>
@@ -537,7 +529,7 @@ export function TurnosMucamas() {
             <p className="mt-2 px-2 text-xs text-slate-500">
               Tocá un casillero para elegir el turno, marcar ausencia o suspensión y reemplazar. Los refuerzos se ven con recuadro verde. Se guarda solo.
             </p>
-          </Card>
+          </Vidrio>
         </>
       )}
 

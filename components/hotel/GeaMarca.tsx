@@ -14,7 +14,8 @@ export const GEA = {
 } as const;
 
 /** Vidrio esmerilado de GEA (tarjetas sobre el fondo crema). Sin color de fondo: se suma aparte. */
-export const GEA_VIDRIO_BASE = 'rounded-2xl border border-white/70 shadow-sm backdrop-blur-md';
+export const GEA_VIDRIO_BASE =
+  'rounded-2xl border border-white/70 shadow-sm backdrop-blur-md transition-[box-shadow,border-color] duration-200 hover:border-white hover:shadow-md';
 export const GEA_VIDRIO = `${GEA_VIDRIO_BASE} bg-white/75`;
 
 /*

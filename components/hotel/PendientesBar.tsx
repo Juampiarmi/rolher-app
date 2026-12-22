@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Check, ChevronDown, NotebookPen } from 'lucide-react';
 import { TURNO_RECEPCION_LABEL, type Novedad } from '@/lib/hotel';
 import { formatFecha } from '@/lib/format';
+import { Desplegable } from '@/components/hotel/GeaUi';
 
 /**
  * Mini pizarrón de pendientes de recepción. Con 0 pendientes no se renderiza.
@@ -54,7 +55,7 @@ export function PendientesBar({
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF3385]" />
         </span>
         <span className="min-w-0 flex-1 truncate">
-          <b className="font-semibold">
+          <b className="font-semibold tabular-nums">
             {n} {n === 1 ? 'pendiente' : 'pendientes'} de recepción
           </b>
           <span className="text-stone-500"> · {abierto ? 'Ocultar' : 'Ver'}</span>
@@ -62,8 +63,8 @@ export function PendientesBar({
         <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition ${abierto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
-      {abierto && (
-        <div id={`${uid}-lista`} className="border-t border-[#D8CDBE]/80">
+      <Desplegable abierto={abierto} id={`${uid}-lista`}>
+        <div className="border-t border-[#D8CDBE]/80">
           <ul className="divide-y divide-[#D8CDBE]/60">
             {pendientes.map((p) => {
               const fuera = saliendo.has(p.id);
@@ -99,7 +100,7 @@ export function PendientesBar({
             </p>
           )}
         </div>
-      )}
+      </Desplegable>
     </section>
   );
 }

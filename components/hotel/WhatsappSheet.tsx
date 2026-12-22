@@ -82,7 +82,7 @@ export function WhatsappSheet({
           <button
             type="button"
             onClick={() => void copiar(texto).then(setCopiado)}
-            className="btn-primary"
+            className={`btn-primary ${copiado ? 'animate-[gea-pulso_.9s_ease-out]' : ''}`}
           >
             {copiado ? <Check className="h-5 w-5" aria-hidden /> : <Copy className="h-5 w-5" aria-hidden />}
             {copiado ? 'Copiado' : 'Copiar texto'}

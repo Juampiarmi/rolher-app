@@ -7,6 +7,7 @@ import { formatMoneda } from '@/lib/format';
 import { etiquetaMesLarga } from '@/lib/almanaque';
 import { parseMonto } from '@/lib/validation';
 import { GEA_VIDRIO } from '@/components/hotel/GeaMarca';
+import { Desplegable } from '@/components/hotel/GeaUi';
 
 const claveFondo = (mes: string) => `gea-arqueo-fondo-${mes}`;
 const leer = (k: string) => {
@@ -83,8 +84,8 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
         <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition ${abierto ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
-      {abierto && (
-        <div id={`${uid}-arqueo`} className="space-y-4 border-t border-slate-100 px-4 pb-4 pt-3">
+      <Desplegable abierto={abierto} id={`${uid}-arqueo`}>
+        <div className="space-y-4 border-t border-slate-100 px-4 pb-4 pt-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={`${uid}-fondo`} className="label">
@@ -182,7 +183,7 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
             )}
           </div>
         </div>
-      )}
+      </Desplegable>
     </section>
   );
 }

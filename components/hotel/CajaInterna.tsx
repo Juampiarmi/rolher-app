@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Lock, NotebookPen, Pencil, Plus, Search, Send, Smartphone, Trash2, Wallet, X } from 'lucide-react';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { BadgeCheck, Banknote, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, FilterX, Inbox, Lock, NotebookPen, Pencil, Plus, Search, SearchX, Send, Smartphone, Trash2, Wallet, X } from 'lucide-react';
+import { ErrorState, LoadingState } from '@/components/ui';
 import { GEA_VIDRIO, GEA_VIDRIO_BASE } from '@/components/hotel/GeaMarca';
+import { Desplegable, EstadoVacio, GeaToast, Vidrio } from '@/components/hotel/GeaUi';
 import { MovimientoInternoSheet } from '@/components/hotel/MovimientoInternoSheet';
 import { DeclararSheet } from '@/components/hotel/DeclararSheet';
 import { ImportarSheet } from '@/components/hotel/ImportarSheet';
@@ -11,6 +12,7 @@ import { DeclararDiaSheet } from '@/components/hotel/DeclararDiaSheet';
 import { ArqueoCaja } from '@/components/hotel/ArqueoCaja';
 import { NovedadSheet, type CierreRef } from '@/components/hotel/NovedadSheet';
 import { PendientesBar } from '@/components/hotel/PendientesBar';
+import { IngresosDiarios, MixCanales } from '@/components/hotel/ResumenGraficos';
 import { eliminarMovimientoInterno, fetchMovimientosInternos, fetchNovedades, resolverNovedad, SIN_MIGRACION_NOVEDADES } from '@/lib/hotelData';
 import {
   bloquesDelDia,
@@ -47,11 +49,6 @@ const FILTROS: { v: Filtro; label: string }[] = [
   { v: 'PRIVADO', label: 'Privados' },
   { v: 'DECLARADO', label: 'Declarados' },
 ];
-
-/** Tarjeta de vidrio esmerilado (reemplaza a Card dentro de GEA). */
-function Vidrio({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`${GEA_VIDRIO} ${className}`}>{children}</div>;
-}
 
 const rangoMes = (mes: string) => ({ desde: `${mes}-01`, hasta: sumarDias(`${moverMes(mes, 1)}-01`, -1) });
 const signo = (m: MovimientoInterno) => (m.tipo === 'INGRESO' ? m.monto : -m.monto);
@@ -147,7 +144,7 @@ function Barra({ valor, total, tono }: { valor: number; total: number; tono: str
 }
 
 /** Resumen mensual (equivale a la hoja "Resumen mensual" de la planilla, con promedios por día real). */
-function ResumenMensual({ r, mes }: { r: ResumenMes; mes: string }) {
+function ResumenMensual({ r, mes, diario }: { r: ResumenMes; mes: string; diario: readonly number[] }) {
   const medios = MEDIOS_PAGO.filter((m) => r.ingresosPorMedio[m] > 0);
   // Los retiros de socio son gastos personales: van aparte para no inflar el % de gastos del hotel.
   const operativos = r.egresosPorCategoria.filter((c) => !c.retiro);
@@ -187,6 +184,13 @@ function ResumenMensual({ r, mes }: { r: ResumenMes; mes: string }) {
           </div>
         )}
       </dl>
+
+      {r.ingresos > 0 && (
+        <div className="mt-5 grid grid-cols-1 gap-5 border-t border-slate-200/60 pt-4 lg:grid-cols-2 lg:gap-8">
+          <MixCanales efectivo={r.ingresosPorMedio.EFECTIVO} digital={r.ingresos - r.ingresosPorMedio.EFECTIVO} />
+          <IngresosDiarios mes={mes} diario={diario} />
+        </div>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0">
@@ -264,6 +268,13 @@ export function CajaInterna() {
   const [novedades, setNovedades] = useState<Novedad[]>([]);
   const [sinMigNovedades, setSinMigNovedades] = useState(false);
   const [notaDe, setNotaDe] = useState<CierreRef | null>(null);
+  /** Filas recién declaradas: destellan un instante para confirmar a la vista. */
+  const [destellos, setDestellos] = useState<ReadonlySet<string>>(new Set());
+  const destellar = (ids: string[]) => {
+    if (!ids.length) return;
+    setDestellos((d) => new Set([...d, ...ids]));
+    setTimeout(() => setDestellos((d) => new Set([...d].filter((x) => !ids.includes(x)))), 1700);
+  };
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'error'; texto: string } | null>(null);
 
   const cargar = useCallback(() => {
@@ -337,11 +348,23 @@ export function CajaInterna() {
     // Deja ver el tachado antes de sacarla de la lista.
     await new Promise((ok) => setTimeout(ok, 550));
     setNovedades((prev) => prev.map((x) => (x.id === n.id ? { ...x, resuelta_at: new Date().toISOString() } : x)));
+    setAviso({ tono: 'ok', texto: `Pendiente resuelta ✓ · ${n.texto.length > 60 ? `${n.texto.slice(0, 57)}…` : n.texto}` });
     return null;
   }
   const canales = useMemo(() => saldoPorCanal(movs), [movs]);
   const dias = useMemo(() => porDia(visibles), [visibles]);
   const resumen = useMemo(() => resumenMes(movs), [movs]);
+  /** Ingresos de cada día del mes (índice 0 = día 1), para el mini gráfico del resumen. */
+  const diario = useMemo(() => {
+    const [a, m] = mes.split('-').map(Number);
+    const dias = new Date(a ?? 2000, m ?? 1, 0).getDate();
+    const v = Array.from({ length: dias }, () => 0);
+    for (const x of movs) {
+      const d = Number(x.fecha.slice(8, 10));
+      if (x.tipo === 'INGRESO' && x.fecha.startsWith(mes) && d >= 1 && d <= dias) v[d - 1] = (v[d - 1] ?? 0) + x.monto;
+    }
+    return v;
+  }, [movs, mes]);
   /** Lo que falta declarar, separado en ingresos y egresos (no se mezclan en un solo número). */
   const puente = useMemo(() => {
     const r = { ingresos: 0, egresos: 0, nIngresos: 0, nEgresos: 0, dias: 0 };
@@ -512,17 +535,6 @@ export function CajaInterna() {
           </button>
         </div>
       </div>
-
-      {aviso && (
-        <p
-          role={aviso.tono === 'ok' ? 'status' : 'alert'}
-          className={`rounded-xl border px-4 py-3 text-sm ${
-            aviso.tono === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          {aviso.texto}
-        </p>
-      )}
 
       <SaldoHero s={canales} mes={mes} />
 
@@ -695,21 +707,41 @@ export function CajaInterna() {
       ) : error ? (
         <ErrorState mensaje={error} onRetry={() => void recargar()} />
       ) : dias.length === 0 ? (
-        <Vidrio>
-          <EmptyState
-            titulo={
-              buscando
-                ? `Sin resultados para “${busqueda.trim()}”`
-                : `Sin ${vista === 'INGRESO' ? 'ingresos' : vista === 'EGRESO' ? 'egresos' : 'movimientos'}${filtro === 'TODOS' ? '' : filtro === 'PRIVADO' ? ' privados' : ' declarados'} este mes`
-            }
-            texto={buscando ? 'Probá con otra palabra o borrá la búsqueda.' : 'Cargá ingresos y egresos del día: quedan privados hasta que los declares en RolHer.'}
-            action={
-              <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary">
-                <Plus className="h-5 w-5" aria-hidden /> Nuevo movimiento
+        buscando ? (
+          <EstadoVacio icono={SearchX} titulo={`Sin resultados para “${busqueda.trim()}”`} texto="Probá con otra palabra: busca en categorías, detalles, recepcionistas y novedades.">
+            <button type="button" onClick={() => setBusqueda('')} className="btn-primary h-11 px-4 text-sm">
+              <X className="h-4 w-4" aria-hidden /> Limpiar búsqueda
+            </button>
+            {(vista !== 'TODOS' || filtro !== 'TODOS') && (
+              <button type="button" onClick={() => { setBusqueda(''); setVista('TODOS'); setFiltro('TODOS'); }} className="btn-secondary h-11 px-4 text-sm">
+                Quitar todos los filtros
               </button>
-            }
-          />
-        </Vidrio>
+            )}
+          </EstadoVacio>
+        ) : movs.length > 0 && (vista !== 'TODOS' || filtro !== 'TODOS') ? (
+          <EstadoVacio
+            icono={FilterX}
+            titulo={`Sin ${vista === 'INGRESO' ? 'ingresos' : vista === 'EGRESO' ? 'egresos' : 'movimientos'}${filtro === 'TODOS' ? '' : filtro === 'PRIVADO' ? ' privados' : ' declarados'} este mes`}
+            texto="Hay movimientos cargados, pero ninguno con este filtro."
+          >
+            <button type="button" onClick={() => { setVista('TODOS'); setFiltro('TODOS'); }} className="btn-primary h-11 px-4 text-sm">
+              <FilterX className="h-4 w-4" aria-hidden /> Ver todos
+            </button>
+          </EstadoVacio>
+        ) : (
+          <EstadoVacio
+            icono={Inbox}
+            titulo={`Sin movimientos en ${etiquetaMesLarga(mes)}`}
+            texto="Cargá los cierres y gastos del día, o subí la planilla del mes: todo queda privado hasta que lo declares en RolHer."
+          >
+            <button type="button" onClick={() => setForm({ abierto: true, editar: null })} className="btn-primary h-11 px-4 text-sm">
+              <Plus className="h-4 w-4" aria-hidden /> Cargar
+            </button>
+            <button type="button" onClick={() => setImportar(true)} className="btn-secondary h-11 px-4 text-sm">
+              <FileUp className="h-4 w-4" aria-hidden /> Importar planilla
+            </button>
+          </EstadoVacio>
+        )
       ) : (
         <div className="space-y-5">
           {dias.map(({ fecha, movs: lista, totales }) => (
@@ -773,7 +805,8 @@ export function CajaInterna() {
                   </header>
                 );
               })()}
-              {estaAbierto(fecha) && totales.ingresos > 0 && vista !== 'EGRESO' && (
+              <Desplegable abierto={estaAbierto(fecha)} id={`dia-${fecha}`}>
+              {totales.ingresos > 0 && vista !== 'EGRESO' && (
                 <p className="mb-2 px-2 text-xs tabular-nums text-slate-500">
                   Ingresos del día:{' '}
                   {MEDIOS_PAGO.map((medio) => [medio, lista.filter((x) => x.tipo === 'INGRESO' && x.medio_pago === medio).reduce((a, x) => a + x.monto, 0)] as const)
@@ -782,8 +815,7 @@ export function CajaInterna() {
                     .join(' · ')}
                 </p>
               )}
-              {estaAbierto(fecha) && (
-              <ul id={`dia-${fecha}`} className="space-y-2">
+              <ul className="space-y-2 pb-1">
                 {bloquesDelDia(lista).map((b) =>
                   b.tipo === 'cierre' ? (
                     <li key={b.clave} className={`overflow-hidden bg-white/80 ${GEA_VIDRIO_BASE}`}>
@@ -816,7 +848,7 @@ export function CajaInterna() {
                         {b.filas.map((m) => (
                           <li
                             key={m.id}
-                            className={`border-l-4 px-3.5 py-3 ${m.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-[#D8CDBE]'}`}
+                            className={`border-l-4 px-3.5 py-3 ${m.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-[#D8CDBE]'} ${destellos.has(m.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
@@ -865,7 +897,7 @@ export function CajaInterna() {
                   ) : (
                     <li
                       key={b.clave}
-                      className={`border-l-4 p-3.5 ${GEA_VIDRIO_BASE} ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/70' : 'border-l-[#D8CDBE] bg-white/80'}`}
+                      className={`border-l-4 p-3.5 ${GEA_VIDRIO_BASE} ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/70' : 'border-l-[#D8CDBE] bg-white/80'} ${destellos.has(b.mov.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -886,13 +918,13 @@ export function CajaInterna() {
                   ),
                 )}
               </ul>
-              )}
+              </Desplegable>
             </section>
           ))}
         </div>
       )}
 
-      {movs.length > 0 && <ResumenMensual r={resumen} mes={mes} />}
+      {movs.length > 0 && <ResumenMensual r={resumen} mes={mes} diario={diario} />}
 
       <MovimientoInternoSheet
         abierto={form.abierto}
@@ -930,6 +962,7 @@ export function CajaInterna() {
         onDeclarado={(hechos, fallidos) => {
           const porId = new Map(hechos.map((m) => [m.id, m]));
           if (hechos.length) setData((prev) => (prev ?? []).map((x) => porId.get(x.id) ?? x));
+          destellar(hechos.map((m) => m.id));
           const total = hechos.reduce((a, m) => a + (m.monto_declarado ?? m.monto), 0);
           setAviso(
             fallidos
@@ -938,6 +971,7 @@ export function CajaInterna() {
           );
         }}
       />
+      <GeaToast aviso={aviso} onCerrar={() => setAviso(null)} />
       {/* Atajo flotante para cargar desde cualquier punto de la lista (solo celular). */}
       <button
         type="button"
@@ -953,6 +987,7 @@ export function CajaInterna() {
         onClose={() => setDeclarar(null)}
         onDeclarado={(m) => {
           setData((prev) => (prev ?? []).map((x) => (x.id === m.id ? m : x)));
+          destellar([m.id]);
           setAviso({ tono: 'ok', texto: `Declarado en RolHer (unidad HOTEL): ${formatMoneda(m.monto_declarado ?? m.monto)}.` });
         }}
       />
