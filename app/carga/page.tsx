@@ -1,5 +1,6 @@
 'use client';
 
+import { etiquetaUnidadMovimiento } from '@/lib/sedes';
 import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Tags } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui';
@@ -61,11 +62,11 @@ export default function CargaPage() {
           vehiculosError={vehiculos.error}
           onGuardar={async (payload) => (await insertMovimiento(payload)).error}
           mensajeExito={(p) =>
-            `${p.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'} de ${formatMoneda(p.monto)} guardado en ${p.unidad}` +
+            `${p.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'} de ${formatMoneda(p.monto)} guardado en ${etiquetaUnidadMovimiento(p)}` +
             (p.cuotas > 1 ? ` · plan de ${p.cuotas} cuotas generado.` : '.')
           }
           // Se conservan unidad, fecha y tipo para agilizar cargas sucesivas.
-          trasGuardar={(f) => ({ ...formVacio(), unidad: f.unidad, fecha: f.fecha, tipo: f.tipo })}
+          trasGuardar={(f) => ({ ...formVacio(), unidad: f.unidad, sede: f.sede, fecha: f.fecha, tipo: f.tipo })}
         />
       </Card>
 

@@ -1195,3 +1195,25 @@ grant update (fecha, turno_recepcion, recepcionista, texto, pendiente, resuelta_
 drop policy if exists hotel_novedades_admin on public.hotel_novedades;
 create policy hotel_novedades_admin on public.hotel_novedades
   for all to authenticated using (public.es_hotel_admin()) with check (public.es_hotel_admin());
+
+-- =====================================================================
+-- 15. Plaza de UBER: Tucumán / Salta (= migración 009)
+--     Columna aditiva con default TUCUMAN: lo histórico queda en Tucumán.
+--     Solo UBER puede ser SALTA.
+-- =====================================================================
+alter table public.movimientos add column if not exists sede text not null default 'TUCUMAN';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'movimientos_sede_valida') then
+    alter table public.movimientos
+      add constraint movimientos_sede_valida check (sede in ('TUCUMAN', 'SALTA'));
+  end if;
+
+  if not exists (select 1 from pg_constraint where conname = 'movimientos_sede_solo_uber') then
+    alter table public.movimientos
+      add constraint movimientos_sede_solo_uber check (sede = 'TUCUMAN' or unidad = 'UBER');
+  end if;
+end $$;
+
+create index if not exists movimientos_unidad_sede_idx on public.movimientos (unidad, sede);

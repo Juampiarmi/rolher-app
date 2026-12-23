@@ -6,7 +6,8 @@
 import type { jsPDF } from 'jspdf';
 import { formatMoneda } from './format';
 import { MEDIO_PAGO_LABEL } from './types';
-import { fechaCorta, textoPeriodo, type Informe } from './informe';
+import { etiquetaFilaUnidad, fechaCorta, plazasBajoUber, textoPeriodo, textoUnidadInforme, type Informe } from './informe';
+import { SEDE_LABEL } from './sedes';
 
 const TINTA: [number, number, number] = [15, 23, 42];
 const GRIS: [number, number, number] = [100, 116, 139];
@@ -73,7 +74,7 @@ export async function generarInformePdf(inf: Informe): Promise<Blob> {
   const W = 210;
   const M = 14;
   const finalY = () => (doc as unknown as AutoTableDoc).lastAutoTable?.finalY ?? 0;
-  const unidad = inf.params.unidad || 'Todas las unidades';
+  const unidad = inf.params.unidad ? textoUnidadInforme(inf.params) : 'Todas las unidades';
 
   doc.setProperties({ title: t(`RolHer - Informe ${textoPeriodo(inf.params)}`), author: 'RolHer', subject: 'Informe para el contador' });
 
@@ -167,17 +168,24 @@ export async function generarInformePdf(inf: Informe): Promise<Blob> {
   };
   const der = { halign: 'right' as const };
 
-  // ---- 2. Por unidad
+  // ---- 2. Por unidad (UBER con sus plazas debajo, si se ven las dos)
+  const filasUnidad = inf.porUnidad.flatMap((u) => [
+    { ...u, nombre: etiquetaFilaUnidad(inf, u.unidad), plaza: false },
+    ...(u.unidad === 'UBER' ? plazasBajoUber(inf).map((p) => ({ ...p, nombre: `   - ${SEDE_LABEL[p.sede]}`, plaza: true })) : []),
+  ]);
   titulo('2', 'Comparativo por unidad de negocio');
   autoTable(doc, {
     ...tabla,
     startY: y,
     head: [['Unidad', 'Ingresos', 'Egresos operativos', 'Resultado neto', 'Retiros de socios']],
-    body: inf.porUnidad.map((u) => [u.unidad, $(u.ingresos), $(u.egresos), $(u.resultado), $(u.retiros)]),
+    body: filasUnidad.map((u) => [t(u.nombre), $(u.ingresos), $(u.egresos), $(u.resultado), $(u.retiros)]),
     foot: [['Total', $(inf.totalUnidades.ingresos), $(inf.totalUnidades.egresos), $(inf.totalUnidades.resultado), $(inf.totalUnidades.retiros)]],
     columnStyles: { 1: der, 2: der, 3: der, 4: der },
     didParseCell: (d) => {
-      if (d.section === 'body' && d.column.index === 3 && (inf.porUnidad[d.row.index]?.resultado ?? 0) < 0) d.cell.styles.textColor = ROJO;
+      const f = filasUnidad[d.row.index];
+      if (d.section !== 'body' || !f) return;
+      if (d.column.index === 3 && f.resultado < 0) d.cell.styles.textColor = ROJO;
+      else if (f.plaza) d.cell.styles.textColor = [71, 85, 105];
     },
   });
   y = finalY() + 9;

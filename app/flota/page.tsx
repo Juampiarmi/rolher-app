@@ -161,6 +161,7 @@ export default function FlotaPage() {
               value={unidad}
               onChange={setUnidad}
               excluir={sinVehiculos}
+              sinPlazas
               className="sm:mx-0 sm:shrink-0 sm:overflow-visible sm:px-0 sm:pb-0"
             />
           </div>

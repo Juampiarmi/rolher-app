@@ -35,7 +35,8 @@ const SECCIONES: Seccion[] = [
       <>Elegí <b>Ingreso</b> o <b>Egreso</b> arriba de todo.</>,
       <>Completá unidad, fecha, categoría y monto. El monto se escribe como quieras: <b>15000</b> o <b>15.000,50</b>.</>,
       <>Elegí el medio de pago: <b>efectivo</b>, <b>transferencia</b>, <b>Mercado Pago</b> o <b>tarjeta</b>. Si es tarjeta en 3 o 6 cuotas, el plan de cobro se arma solo.</>,
-      <>Tocá <b>Guardar</b>. Unidad, fecha y tipo quedan puestos para cargar el siguiente más rápido.</>,
+      <>Si la unidad es <b>UBER</b>, elegí la plaza: <b>Tucumán</b> (viene marcada) o <b>Salta</b>.</>,
+      <>Tocá <b>Guardar</b>. Unidad, plaza, fecha y tipo quedan puestos para cargar el siguiente más rápido.</>,
     ],
     tip: (
       <>
@@ -121,6 +122,7 @@ const SECCIONES: Seccion[] = [
     pasos: [
       <>En <b>Movimientos</b> elegí la vista <b>Lista</b> o <b>Almanaque</b>.</>,
       <>En el almanaque cada día tiene puntitos: <b>verde</b> si entró plata y <b>naranja</b> si salió. Tocá un día para ver el resumen y sus movimientos, o cargar uno en esa fecha.</>,
+      <>Con <b>UBER</b> elegida aparece <b>Total · Tucumán · Salta</b> para ver las dos plazas juntas o cada una por separado.</>,
       <>Los filtros (unidad, tipo, medio de pago, categoría, patente y búsqueda) valen para las dos vistas. <b>Exportar CSV</b> descarga exactamente lo filtrado.</>,
       <>Tocá cualquier movimiento para ver quién lo cargó, editarlo o eliminarlo.</>,
     ],

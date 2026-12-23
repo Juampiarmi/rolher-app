@@ -1,5 +1,7 @@
 'use client';
 
+import { etiquetaFiltroUnidad, partirFiltroUnidad } from '@/lib/sedes';
+import { PlazaChips } from '@/components/PlazaChips';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Eye, FileDown, FileSpreadsheet, Loader2 } from 'lucide-react';
@@ -128,7 +130,8 @@ export function InformeSheet({ abierto, onClose, unidadInicial = '' }: Props) {
       </fieldset>
 
       <Field label="Unidad" htmlFor="inf-unidad">
-        <UnidadSelect id="inf-unidad" value={unidad} onChange={setUnidad} opcionTodas="Todas las unidades" />
+        <UnidadSelect id="inf-unidad" value={partirFiltroUnidad(unidad).unidad ?? ''} onChange={setUnidad} opcionTodas="Todas las unidades" />
+        <PlazaChips value={unidad} onChange={setUnidad} className="mt-2 w-max max-w-full" />
       </Field>
 
       <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3" aria-live="polite">
@@ -143,7 +146,7 @@ export function InformeSheet({ abierto, onClose, unidadInicial = '' }: Props) {
         ) : (
           <>
             <p className="text-sm font-medium text-slate-900">
-              {textoPeriodo(params)} · {unidad || 'Todas las unidades'} · {inf.resumen.cantidad} movimientos
+              {textoPeriodo(params)} · {unidad ? etiquetaFiltroUnidad(unidad) : 'Todas las unidades'} · {inf.resumen.cantidad} movimientos
             </p>
             <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
               {[

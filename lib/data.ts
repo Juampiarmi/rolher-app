@@ -21,6 +21,7 @@ import type {
   Vehiculo,
 } from './types';
 import { CAJAS } from './types';
+import { sedeValida } from './sedes';
 import { hoyISO } from './format';
 
 type Row = Record<string, unknown>;
@@ -61,6 +62,7 @@ function mapMovimiento(r: Row): Movimiento {
     cuotas: ([1, 3, 6].includes(num(r.cuotas)) ? num(r.cuotas) : 1) as CantidadCuotas,
     vehiculo_id: strONull(r.vehiculo_id),
     descripcion: strONull(r.descripcion),
+    sede: sedeValida(r.sede),
     created_at: str(r.created_at),
     creado_por_email: strONull(r.creado_por_email),
     updated_at: strONull(r.updated_at),
@@ -97,6 +99,7 @@ function mapCuota(r: Row): Cuota {
     estado: (r.estado === 'COBRADA' ? 'COBRADA' : 'PENDIENTE') as EstadoCuota,
     fecha_cobro: strONull(r.fecha_cobro),
     unidad: str(mov?.unidad),
+    sede: sedeValida(mov?.sede),
     categoria: str(mov?.categoria),
     descripcion: strONull(mov?.descripcion),
   };
@@ -131,13 +134,38 @@ export async function fetchMovimientos(opts: { desde?: string } = {}): Promise<R
   return { data: (data ?? []).map(mapMovimiento), error: null };
 }
 
+/** La columna `sede` todavía no existe (falta la migración 009). */
+const faltaColumnaSede = (err: { message?: string; code?: string }) =>
+  (err.code === 'PGRST204' || err.code === '42703') && /sede/i.test(err.message ?? '');
+
+export const MENSAJE_FALTA_SEDE =
+  'Para cargar movimientos de UBER Salta falta correr la migración 009 en Supabase (supabase/migrations/009_uber_sede.sql).';
+
+/**
+ * Inserta / actualiza tolerando una base sin la migración 009: si la columna `sede` no
+ * existe y el movimiento es de Tucumán (el default), se reintenta sin ella.
+ */
+async function escribirConSede<T>(
+  m: NuevoMovimiento,
+  escribir: (payload: Partial<NuevoMovimiento>) => PromiseLike<{ data: T; error: { message?: string; code?: string } | null }>,
+): Promise<{ data: T | null; error: string | null }> {
+  const r = await escribir(m);
+  if (!r.error) return { data: r.data, error: null };
+  if (!faltaColumnaSede(r.error)) return { data: null, error: mensajeError(r.error) };
+  if (m.sede !== 'TUCUMAN') return { data: null, error: MENSAJE_FALTA_SEDE };
+  const { sede: _omitida, ...sinSede } = m;
+  void _omitida;
+  const r2 = await escribir(sinSede);
+  return r2.error ? { data: null, error: mensajeError(r2.error) } : { data: r2.data, error: null };
+}
+
 export async function insertMovimiento(m: NuevoMovimiento): Promise<Result<Movimiento>> {
   // Doble validación: la base también lo impide con CHECK constraints.
   if (!(m.monto > 0)) return { data: null, error: 'El monto debe ser mayor a 0.' };
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
-  const { data, error } = await sb.from('movimientos').insert(m).select('*').single();
-  if (error) return { data: null, error: mensajeError(error) };
+  const { data, error } = await escribirConSede(m, (p) => sb.from('movimientos').insert(p).select('*').single());
+  if (error !== null) return { data: null, error };
   return { data: mapMovimiento(data as Row), error: null };
 }
 
@@ -147,8 +175,8 @@ export async function updateMovimiento(id: string, m: NuevoMovimiento): Promise<
   const sb = getSupabase();
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
   // Autoría, updated_at y regeneración de cuotas los resuelve la base (triggers).
-  const { data, error } = await sb.from('movimientos').update(m).eq('id', id).select('*').maybeSingle();
-  if (error) return { data: null, error: mensajeError(error) };
+  const { data, error } = await escribirConSede(m, (p) => sb.from('movimientos').update(p).eq('id', id).select('*').maybeSingle());
+  if (error !== null) return { data: null, error };
   if (!data) return { data: null, error: 'El movimiento ya no existe (puede haber sido eliminado).' };
   return { data: mapMovimiento(data as Row), error: null };
 }
@@ -173,7 +201,7 @@ export async function fetchCuotas(): Promise<Result<Cuota[]>> {
   if (!sb) return { data: null, error: MENSAJE_SIN_CONFIG };
   const { data, error } = await sb
     .from('plan_cuotas')
-    .select('*, movimientos(unidad, categoria, descripcion)')
+    .select('*, movimientos(*)')
     .order('fecha_vencimiento', { ascending: true })
     .limit(5000);
   if (error) return { data: null, error: mensajeError(error) };

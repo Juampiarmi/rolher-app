@@ -48,7 +48,9 @@ import { useAsync } from '@/lib/useAsync';
 import { useUnidades } from '@/lib/useUnidades';
 import { useAccesoHotel } from '@/lib/useAccesoHotel';
 import { GeaAccesoRapido } from '@/components/hotel/GeaMarca';
-import type { Cuota, Movimiento, Result, Traspaso, Vehiculo } from '@/lib/types';
+import { esRetiro, type Cuota, type Movimiento, type Result, type Traspaso, type Vehiculo } from '@/lib/types';
+import { enFiltroUnidad, etiquetaFiltroUnidad, partirFiltroUnidad, resultadoPorPlaza, UNIDAD_CON_SEDE } from '@/lib/sedes';
+import { DesglosePlazas } from '@/components/DesglosePlazas';
 
 interface DatosDashboard {
   movs: Movimiento[];
@@ -92,16 +94,19 @@ export default function DashboardPage() {
   const { data, error, cargando, recargar } = useAsync(cargarDashboard);
   const { unidades } = useUnidades();
   const filtro = unidad || null;
+  /** Unidad sin plaza ("UBER:SALTA" → "UBER") y texto para títulos ("UBER Salta"). */
+  const unidadBase = partirFiltroUnidad(unidad).unidad;
+  const etiquetaUnidad = filtro ? etiquetaFiltroUnidad(filtro) : null;
   const hoy = hoyISO();
 
   const rango = useMemo(() => rangoDashboard(periodo, hoy), [periodo, hoy]);
   const kpis = useMemo(() => (data ? calcularKpis(data.movs, data.cuotas, filtro, data.traspasos) : null), [data, filtro]);
   const dias = useMemo(
-    () => diasPeriodo(rango.desde, rango.hasta, data ? data.movs.filter((m) => !filtro || m.unidad === filtro) : [], hoy),
+    () => diasPeriodo(rango.desde, rango.hasta, data ? data.movs.filter((m) => enFiltroUnidad(m, filtro)) : [], hoy),
     [rango, data, filtro, hoy],
   );
   const nTraspasos = useMemo(
-    () => (data ? data.traspasos.filter((t) => !filtro || t.unidad === filtro).length : 0),
+    () => (data ? data.traspasos.filter((t) => enFiltroUnidad(t, filtro)).length : 0),
     [data, filtro],
   );
   const actual = useMemo(() => (data ? resumen(data.movs, filtro, rango.desde, rango.hasta) : null), [data, filtro, rango]);
@@ -123,8 +128,14 @@ export default function DashboardPage() {
   }, [data, filtro, hoy]);
   const flujo = useMemo(() => (data ? flujoMensual(data.movs, filtro) : []), [data, filtro]);
   const patentes = useMemo(() => patentePorId(data?.vehiculos ?? []), [data]);
+  /** UBER por plaza en el período: con UBER elegida, o en "Todas" si hubo actividad de UBER. */
+  const plazas = useMemo(() => {
+    if (!data || (unidadBase !== null && unidadBase !== UNIDAD_CON_SEDE)) return null;
+    const filas = resultadoPorPlaza(data.movs, rango.desde, rango.hasta, esRetiro);
+    return unidadBase === UNIDAD_CON_SEDE || filas.some((f) => f.cantidad > 0) ? filas : null;
+  }, [data, unidadBase, rango]);
   const recientes = useMemo(
-    () => (data ? data.movs.filter((m) => !filtro || m.unidad === filtro).slice(0, 8) : []),
+    () => (data ? data.movs.filter((m) => enFiltroUnidad(m, filtro)).slice(0, 8) : []),
     [data, filtro],
   );
   const cuotasSeleccionado = useMemo(
@@ -144,7 +155,7 @@ export default function DashboardPage() {
         <p className="text-base font-semibold text-slate-900">RolHer · Reporte ejecutivo</p>
         <p>
           Período: {PERIODO_DASH_LABEL[periodo]}
-          {rango.desde ? ` (${rango.desde} a ${rango.hasta ?? hoy})` : ''} · Unidad: {filtro ?? 'Todas'} · Emitido el {hoy}
+          {rango.desde ? ` (${rango.desde} a ${rango.hasta ?? hoy})` : ''} · Unidad: {etiquetaUnidad ?? 'Todas'} · Emitido el {hoy}
         </p>
       </div>
       <div className="print:hidden">
@@ -246,13 +257,25 @@ export default function DashboardPage() {
             />
           </div>
 
+          {plazas && (
+            <Card className="p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-base font-semibold">UBER por plaza</h2>
+                <p className="text-xs text-slate-500">
+                  {PERIODO_DASH_LABEL[periodo]} · retiros de socios aparte
+                </p>
+              </div>
+              <DesglosePlazas filas={plazas} etiquetaEgresos="Egresos op." etiquetaNeto="Resultado" />
+            </Card>
+          )}
+
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Card className="p-4 sm:p-5">
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-base font-semibold">Participación por unidad</h2>
                 <p className="text-xs text-slate-500">{PERIODO_DASH_LABEL[periodo]} · todas las unidades</p>
               </div>
-              <ParticipacionUnidades datos={participacion} resaltar={filtro} />
+              <ParticipacionUnidades datos={participacion} resaltar={unidadBase} />
             </Card>
 
             <Card className="p-4 sm:p-5">
@@ -260,7 +283,7 @@ export default function DashboardPage() {
                 <h2 className="text-base font-semibold">Top 5 categorías de egresos</h2>
                 <p className="text-xs text-slate-500">
                   {PERIODO_DASH_LABEL[periodo]}
-                  {filtro ? ` · ${filtro}` : ''}
+                  {etiquetaUnidad ? ` · ${etiquetaUnidad}` : ''}
                 </p>
               </div>
               <TopEgresos {...top} />
@@ -269,7 +292,7 @@ export default function DashboardPage() {
 
           <ProyeccionReservas
             resultadoMes={mes}
-            etiquetaMes={`${mesLargo(hoy)}${filtro ? ` · ${filtro}` : ''}`}
+            etiquetaMes={`${mesLargo(hoy)}${etiquetaUnidad ? ` · ${etiquetaUnidad}` : ''}`}
           />
 
           <Card className="p-4 sm:p-5">
@@ -352,7 +375,7 @@ export default function DashboardPage() {
       ) : null}
 
       <InformeSheet abierto={informe} onClose={() => setInforme(false)} unidadInicial={unidad} />
-      <TraspasoSheet abierto={cajas} onClose={() => setCajas(false)} unidadInicial={unidad} onCambio={() => void recargar()} />
+      <TraspasoSheet abierto={cajas} onClose={() => setCajas(false)} unidadInicial={unidadBase ?? ''} onCambio={() => void recargar()} />
 
       <MovimientoDetalle
         movimiento={seleccionado}

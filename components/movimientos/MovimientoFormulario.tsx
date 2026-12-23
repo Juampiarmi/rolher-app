@@ -7,6 +7,7 @@ import { UnidadSelect } from '@/components/UnidadSelect';
 import { VehiculoCombobox } from '@/components/VehiculoCombobox';
 import { formatMoneda } from '@/lib/format';
 import { useCategorias } from '@/lib/useCategorias';
+import { SEDE_DEFAULT, SEDE_LABEL, SEDES, tieneSede } from '@/lib/sedes';
 import {
   CATEGORIA_RETIRO,
   CATEGORIAS_SUGERIDAS,
@@ -117,6 +118,8 @@ export function MovimientoFormulario({
       if (!(next.tipo === 'INGRESO' && next.medio_pago === 'TARJETA')) next.cuotas = 1;
       // La patente solo se conserva si la combinación tipo/unidad la admite.
       if (!admiteVehiculo(next.tipo, next.unidad, next.categoria)) next.vehiculo_id = '';
+      // La plaza solo aplica a UBER: cualquier otra unidad vuelve a Tucumán.
+      if (!tieneSede(next.unidad)) next.sede = SEDE_DEFAULT;
       // Si cambió la unidad y la patente elegida es de otra unidad, se descarta.
       if (campo === 'unidad' && next.vehiculo_id) {
         const v = vehiculos.find((x) => x.id === next.vehiculo_id);
@@ -186,6 +189,25 @@ export function MovimientoFormulario({
             }}
             invalid={Boolean(err('unidad'))}
           />
+          {tieneSede(form.unidad) && (
+            <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Plaza de UBER">
+              {SEDES.map((s) => {
+                const on = form.sede === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => set('sede', s)}
+                    className={`h-11 rounded-lg text-sm font-semibold transition ${on ? 'bg-white text-slate-900 shadow-card' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    {SEDE_LABEL[s]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </Field>
 
         <Field label="Fecha" htmlFor={id('fecha')} required error={err('fecha')}>

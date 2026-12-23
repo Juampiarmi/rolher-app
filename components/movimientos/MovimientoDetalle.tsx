@@ -96,7 +96,7 @@ export function MovimientoDetalle({ movimiento: m, cuotas, vehiculos, onClose, o
 
           <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 px-3.5">
             <Fila label="Unidad">
-              <UnidadBadge unidad={m.unidad} />
+              <UnidadBadge unidad={m.unidad} sede={m.sede} />
             </Fila>
             <Fila label="Fecha">{formatFecha(m.fecha)}</Fila>
             <Fila label="Medio de pago">

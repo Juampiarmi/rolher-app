@@ -51,7 +51,7 @@ export function MovimientoItem({
         {m.descripcion && <p className="mt-0.5 line-clamp-2 text-sm text-slate-600">{m.descripcion}</p>}
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
-          <UnidadBadge unidad={m.unidad} />
+          <UnidadBadge unidad={m.unidad} sede={m.sede} />
           {patente && (
             <span className="inline-flex h-6 items-center rounded-md border border-slate-300 bg-white px-1.5 font-mono text-[11px] font-bold tracking-wider text-slate-800">
               {mostrarPatente(patente)}

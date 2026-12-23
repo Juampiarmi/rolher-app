@@ -1,5 +1,6 @@
 'use client';
 
+import { enFiltroUnidad, etiquetaUnidadMovimiento } from '@/lib/sedes';
 import { useMemo, useState } from 'react';
 import { AlertOctagon, CheckCircle2, Clock, Loader2, RotateCcw, type LucideIcon } from 'lucide-react';
 import { Badge, Card, EmptyState, ErrorState, LoadingState, PageHeader, type Tono } from '@/components/ui';
@@ -33,7 +34,7 @@ export default function CuotasPage() {
   const { data, setData, error, cargando, recargar } = useAsync(fetchCuotas);
   const filtro = unidad || null;
 
-  const visibles = useMemo(() => (data ?? []).filter((c) => !filtro || c.unidad === filtro), [data, filtro]);
+  const visibles = useMemo(() => (data ?? []).filter((c) => enFiltroUnidad(c, filtro)), [data, filtro]);
   const proy = useMemo(() => proyeccionCobros(data ?? [], filtro), [data, filtro]);
   const porGrupo = useMemo(() => {
     const g: Record<Semaforo, Cuota[]> = { VENCIDA: [], PROXIMA: [], AL_DIA: [], COBRADA: [] };
@@ -69,7 +70,7 @@ export default function CuotasPage() {
           {c.descripcion ? <span className="font-normal text-slate-500"> · {c.descripcion}</span> : null}
         </p>
         <p className="text-xs text-slate-500">
-          {c.unidad} · Cuota {c.numero}/{c.total_cuotas} · {formatFecha(c.fecha_vencimiento)}
+          {etiquetaUnidadMovimiento(c)} · Cuota {c.numero}/{c.total_cuotas} · {formatFecha(c.fecha_vencimiento)}
           {c.estado === 'PENDIENTE' ? ` · ${textoDias(c)}` : c.fecha_cobro ? ` · Cobrada ${formatFecha(c.fecha_cobro)}` : ''}
         </p>
       </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { SEDES, partirFiltroUnidad } from '@/lib/sedes';
+import { DesglosePlazas } from '@/components/DesglosePlazas';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, Download, FileText, List, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Card, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '@/components/ui';
@@ -90,6 +92,8 @@ const chipClase = (on: boolean) =>
 export default function MovimientosPage() {
   const { data, error, cargando, recargar } = useAsync(cargar);
   const [f, setF] = useState<FiltrosMovimientos>(FILTROS_INICIALES);
+  /** Unidad sin la plaza ("UBER:SALTA" → "UBER"): la flota no se divide por plaza. */
+  const unidadBase = partirFiltroUnidad(f.unidad).unidad ?? '';
   const [listo, setListo] = useState(false);
   const [panel, setPanel] = useState(false);
   const [limite, setLimite] = useState(POR_PAGINA);
@@ -135,6 +139,15 @@ export default function MovimientosPage() {
   const rango = useMemo(() => rangoPeriodo(f), [f]);
   const filtrados = useMemo(() => ordenarMovimientos(filtrarMovimientos(movs, f, patentes)), [movs, f, patentes]);
   const totales = useMemo(() => totalesMovimientos(filtrados), [filtrados]);
+  /** Con "UBER (Total)" elegido: ingresos, egresos y neto de cada plaza. */
+  const plazas = useMemo(() => {
+    const { unidad, sede } = partirFiltroUnidad(f.unidad);
+    if (unidad !== 'UBER' || sede !== null) return null;
+    return SEDES.map((s) => {
+      const t = totalesMovimientos(filtrados.filter((m) => m.sede === s));
+      return { sede: s, ingresos: t.ingresos, egresos: t.egresos, resultado: t.neto, cantidad: t.cantidad };
+    });
+  }, [f.unidad, filtrados]);
   // En el almanaque el período lo da el mes navegado: se aplican todos los filtros menos el período.
   const sinPeriodo = useMemo(
     () => filtrarMovimientos(movs, { ...f, periodo: 'TODO', desde: '', hasta: '' }, patentes),
@@ -145,8 +158,8 @@ export default function MovimientosPage() {
     return f.categoria && !lista.includes(f.categoria) ? [f.categoria, ...lista] : lista;
   }, [movs, f.tipo, f.categoria]);
   const vehiculosOpciones = useMemo(
-    () => vehiculos.filter((v) => !f.unidad || v.unidad === f.unidad || v.id === f.vehiculo),
-    [vehiculos, f.unidad, f.vehiculo],
+    () => vehiculos.filter((v) => !unidadBase || v.unidad === unidadBase || v.id === f.vehiculo),
+    [vehiculos, unidadBase, f.vehiculo],
   );
   const cuotasSeleccionado = useMemo(
     () => (seleccionado ? (data?.cuotas ?? []).filter((c) => c.movimiento_id === seleccionado.id) : []),
@@ -375,7 +388,7 @@ export default function MovimientosPage() {
                     onChange={(v) => set('vehiculo', v)}
                     vehiculos={vehiculosOpciones}
                     etiquetaVacia="Todos los vehículos"
-                    unidad={f.unidad || undefined}
+                    unidad={unidadBase || undefined}
                   />
                 </Field>
               </div>
@@ -442,6 +455,7 @@ export default function MovimientosPage() {
                   </span>
                 </div>
               )}
+              {plazas && totales.cantidad > 0 && <DesglosePlazas filas={plazas} className="mt-4 border-t border-slate-100 pt-4" />}
               {aviso && <p className="mt-3 text-xs text-slate-500" role="status">{aviso}</p>}
             </Card>
 

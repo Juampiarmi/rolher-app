@@ -1,4 +1,5 @@
 /** Modelo de dominio de RolHer App. Espejo de supabase/schema.sql. */
+import type { Sede } from './sedes';
 
 export const UNIDADES_FALLBACK = ['UBER', 'TRY', 'HOTEL', 'ESTRUCTURA'] as const;
 export type Unidad = string;
@@ -105,6 +106,8 @@ export interface Movimiento {
   cuotas: CantidadCuotas;
   vehiculo_id: string | null;
   descripcion: string | null;
+  /** Plaza (migración 009). Solo UBER puede ser SALTA; sin la migración llega TUCUMAN. */
+  sede: Sede;
   created_at: string;
   /** Trazabilidad (migración 003). La completa la base; null en registros previos. */
   creado_por_email: string | null;
@@ -127,6 +130,8 @@ export interface Cuota {
   fecha_cobro: string | null;
   /** Datos del movimiento de origen (join). */
   unidad: Unidad;
+  /** Plaza del movimiento de origen (TUCUMAN si no hay migración 009). */
+  sede: Sede;
   categoria: string;
   descripcion: string | null;
 }

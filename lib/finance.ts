@@ -1,4 +1,5 @@
 /** Cálculos financieros puros (sin I/O) para el dashboard, cuotas y flota. */
+import { enFiltroUnidad } from './sedes';
 import { esRetiro, type Caja, type Cuota, type MedioPago, type Movimiento, type Traspaso, type Vehiculo } from './types';
 import { claveMes, diasHasta, hoyISO, sumarDias, ultimosMeses } from './format';
 
@@ -45,13 +46,12 @@ const grupoCaja = (c: Caja): keyof SaldosMedio => (c === 'EFECTIVO' ? 'efectivo'
  * egresos, resultado ni caja real (la suma de los tres medios no cambia).
  */
 export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string | null, traspasos: Traspaso[] = []): Kpis {
-  const enUnidad = (u: string) => unidad === null || u === unidad;
   let ingresos = 0;
   let egresos = 0;
   const saldos: SaldosMedio = { efectivo: 0, digital: 0, tarjeta: 0 };
 
   for (const m of movs) {
-    if (!enUnidad(m.unidad)) continue;
+    if (!enFiltroUnidad(m, unidad)) continue;
     const g = grupoMedio(m.medio_pago);
     if (m.tipo === 'INGRESO') {
       ingresos += m.monto;
@@ -65,13 +65,13 @@ export function calcularKpis(movs: Movimiento[], cuotas: Cuota[], unidad: string
 
   let porCobrar = 0;
   for (const c of cuotas) {
-    if (!enUnidad(c.unidad)) continue;
+    if (!enFiltroUnidad(c, unidad)) continue;
     if (c.estado === 'COBRADA') saldos.tarjeta += c.monto;
     else porCobrar += c.monto;
   }
 
   for (const t of traspasos) {
-    if (!enUnidad(t.unidad) || t.origen === t.destino) continue;
+    if (!enFiltroUnidad(t, unidad) || t.origen === t.destino) continue;
     saldos[grupoCaja(t.origen)] -= t.monto;
     saldos[grupoCaja(t.destino)] += t.monto;
   }
@@ -103,7 +103,7 @@ export function flujoMensual(movs: Movimiento[], unidad: string | null, meses = 
   const claves = ultimosMeses(meses);
   const mapa = new Map(claves.map((k) => [k, { mes: k, ingresos: 0, egresos: 0 }]));
   for (const m of movs) {
-    if (unidad !== null && m.unidad !== unidad) continue;
+    if (!enFiltroUnidad(m, unidad)) continue;
     const p = mapa.get(claveMes(m.fecha));
     // Gráfico de rentabilidad: los retiros de socios no son gasto operativo.
     if (!p || esRetiro(m)) continue;
@@ -148,7 +148,7 @@ export function proyeccionCobros(cuotas: Cuota[], unidad: string | null): Proyec
   const out: Proyeccion = { vencido: 0, a30: 0, a60: 0 };
   for (const c of cuotas) {
     if (c.estado === 'COBRADA') continue;
-    if (unidad !== null && c.unidad !== unidad) continue;
+    if (!enFiltroUnidad(c, unidad)) continue;
     const f = c.fecha_vencimiento;
     if (f < hoy) out.vencido += c.monto;
     if (f <= lim30) out.a30 += c.monto;

@@ -2,7 +2,9 @@ import { Isotipo } from '@/components/Marca';
 import { colorUnidad } from '@/lib/unidadesColor';
 import { formatMoneda, formatMonedaCompacta } from '@/lib/format';
 import { MEDIO_PAGO_LABEL } from '@/lib/types';
-import { fechaCorta, textoPeriodo, type Informe } from '@/lib/informe';
+import { Fragment } from 'react';
+import { fechaCorta, etiquetaFilaUnidad, textoPeriodo, textoUnidadInforme, type Informe } from '@/lib/informe';
+import { SEDE_LABEL } from '@/lib/sedes';
 
 const pct = (n: number | null) => (n === null ? '—' : `${(n * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`);
 
@@ -32,7 +34,7 @@ const num = 'text-right tabular-nums whitespace-nowrap';
 /** Informe A4 para el contador (pantalla e impresión). Mismos datos que el PDF descargable. */
 export function InformeVista({ inf }: { inf: Informe }) {
   const r = inf.resumen;
-  const unidad = inf.params.unidad || 'Todas las unidades';
+  const unidad = inf.params.unidad ? textoUnidadInforme(inf.params) : 'Todas las unidades';
   const tarjetas = [
     { label: 'Total ingresos', valor: r.ingresos, color: 'text-teal-700', nota: `${r.cantidad} movimientos` },
     { label: 'Egresos operativos', valor: r.egresos, color: 'text-orange-700', nota: 'Gastos del negocio' },
@@ -93,11 +95,12 @@ export function InformeVista({ inf }: { inf: Informe }) {
             </thead>
             <tbody>
               {inf.porUnidad.map((u) => (
-                <tr key={u.unidad}>
+                <Fragment key={u.unidad}>
+                <tr>
                   <td className={td}>
                     <span className="flex items-center gap-1.5 font-medium sm:gap-2">
                       <span className="h-2 w-2 shrink-0 rounded-sm sm:h-2.5 sm:w-2.5" style={{ background: colorUnidad(u.unidad) }} aria-hidden />
-                      {u.unidad}
+                      {etiquetaFilaUnidad(inf, u.unidad)}
                     </span>
                   </td>
                   <td className={`${td} ${num}`}><M v={u.ingresos} /></td>
@@ -105,6 +108,18 @@ export function InformeVista({ inf }: { inf: Informe }) {
                   <td className={`${td} ${num} font-semibold ${u.resultado < 0 ? 'text-rose-600' : ''}`}><M v={u.resultado} /></td>
                   <td className={`${td} ${num}`}><M v={u.retiros} /></td>
                 </tr>
+                {u.unidad === 'UBER' &&
+                  inf.porPlaza.length > 1 &&
+                  inf.porPlaza.map((p) => (
+                    <tr key={p.sede} className="text-slate-600">
+                      <td className={`${td} pl-5 sm:pl-7`}>↳ {SEDE_LABEL[p.sede]}</td>
+                      <td className={`${td} ${num}`}><M v={p.ingresos} /></td>
+                      <td className={`${td} ${num}`}><M v={p.egresos} /></td>
+                      <td className={`${td} ${num} ${p.resultado < 0 ? 'text-rose-600' : ''}`}><M v={p.resultado} /></td>
+                      <td className={`${td} ${num}`}><M v={p.retiros} /></td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
             </tbody>
             <tfoot>

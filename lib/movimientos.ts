@@ -2,6 +2,7 @@
  * Filtros combinables, totales y exportación CSV del listado de movimientos.
  * Todo es puro (sin I/O ni React) para poder testearlo y reutilizarlo.
  */
+import { SEDE_LABEL, enFiltroUnidad, etiquetaUnidadMovimiento, tieneSede } from './sedes';
 import { MEDIO_PAGO_LABEL, MEDIOS_PAGO, type MedioPago, type Movimiento, type TipoMovimiento, type Vehiculo } from './types';
 import { hoyISO, parseISODate, sumarDias, toISODate } from './format';
 
@@ -138,7 +139,7 @@ export function filtrarMovimientos(
 
   return movs.filter((m) => {
     if (f.tipo !== 'TODOS' && m.tipo !== f.tipo) return false;
-    if (f.unidad && m.unidad !== f.unidad) return false;
+    if (!enFiltroUnidad(m, f.unidad)) return false;
     if (desde && m.fecha < desde) return false;
     if (hasta && m.fecha > hasta) return false;
     if (f.medio && m.medio_pago !== f.medio) return false;
@@ -147,7 +148,7 @@ export function filtrarMovimientos(
     if (terminos.length) {
       const patente = m.vehiculo_id ? patentes.get(m.vehiculo_id) ?? '' : '';
       const heno = normalizarTexto(
-        [m.categoria, m.descripcion ?? '', m.unidad, patente, MEDIO_PAGO_LABEL[m.medio_pago] ?? ''].join(' '),
+        [m.categoria, m.descripcion ?? '', etiquetaUnidadMovimiento(m), patente, MEDIO_PAGO_LABEL[m.medio_pago] ?? ''].join(' '),
       );
       if (!terminos.every((t) => heno.includes(t))) return false;
     }
@@ -211,6 +212,7 @@ export function movimientosACsv(movs: Movimiento[], patentes: Map<string, string
   const encabezado = [
     'Fecha',
     'Unidad',
+    'Plaza',
     'Tipo',
     'Categoría',
     'Descripción',
@@ -224,6 +226,7 @@ export function movimientosACsv(movs: Movimiento[], patentes: Map<string, string
     [
       celdaTexto(fechaAR(m.fecha)),
       celdaTexto(m.unidad),
+      celdaTexto(tieneSede(m.unidad) ? SEDE_LABEL[m.sede] : ''),
       celdaTexto(m.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'),
       celdaTexto(m.categoria),
       celdaTexto(m.descripcion ?? ''),
@@ -239,7 +242,7 @@ export function movimientosACsv(movs: Movimiento[], patentes: Map<string, string
 
 export function nombreArchivoCsv(f: FiltrosMovimientos, hoy = hoyISO()): string {
   const partes = ['rolher', 'movimientos'];
-  if (f.unidad) partes.push(f.unidad.toLowerCase());
+  if (f.unidad) partes.push(f.unidad.toLowerCase().replace(':', '-'));
   if (f.tipo !== 'TODOS') partes.push(f.tipo === 'INGRESO' ? 'ingresos' : 'egresos');
   partes.push(hoy);
   return `${partes.join('-')}.csv`;

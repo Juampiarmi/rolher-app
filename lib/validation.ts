@@ -1,3 +1,4 @@
+import { SEDE_DEFAULT, SEDES, tieneSede, type Sede } from './sedes';
 import {
   CAJAS,
   CATEGORIA_RETIRO,
@@ -103,6 +104,8 @@ export interface MovimientoForm {
   cuotas: CantidadCuotas;
   vehiculo_id: string;
   descripcion: string;
+  /** Plaza: solo se elige (y se guarda distinta de Tucumán) si la unidad es UBER. */
+  sede: Sede;
 }
 
 export function validarMovimiento(f: MovimientoForm): Errores<keyof MovimientoForm> {
@@ -131,6 +134,7 @@ export function validarMovimiento(f: MovimientoForm): Errores<keyof MovimientoFo
         : 'Solo los ingresos de UBER o TRY se vinculan a una patente.';
 
   if (f.descripcion.length > 280) e.descripcion = 'Máximo 280 caracteres.';
+  if (!SEDES.includes(f.sede)) e.sede = 'Elegí Tucumán o Salta.';
   return e;
 }
 
@@ -145,6 +149,7 @@ export function formVacio(): MovimientoForm {
     cuotas: 1,
     vehiculo_id: '',
     descripcion: '',
+    sede: SEDE_DEFAULT,
   };
 }
 
@@ -161,6 +166,7 @@ export function formDesdeMovimiento(m: Movimiento): MovimientoForm {
     cuotas: m.cuotas,
     vehiculo_id: m.vehiculo_id ?? '',
     descripcion: m.descripcion ?? '',
+    sede: m.sede,
   };
 }
 
@@ -178,6 +184,8 @@ export function movimientoDesdeForm(f: MovimientoForm): NuevoMovimiento {
     cuotas: f.tipo === 'INGRESO' && f.medio_pago === 'TARJETA' ? f.cuotas : 1,
     vehiculo_id: f.vehiculo_id && admiteVehiculo(f.tipo, f.unidad, f.categoria) ? f.vehiculo_id : null,
     descripcion: f.descripcion.trim() || null,
+    // Solo UBER se divide por plaza; cualquier otra unidad queda en Tucumán (regla de la base).
+    sede: tieneSede(f.unidad) ? f.sede : SEDE_DEFAULT,
   };
 }
 

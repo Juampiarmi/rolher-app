@@ -14,6 +14,16 @@ import {
 import { hoyISO, parseISODate, toISODate } from './format';
 import { UNIDADES_OPERATIVAS } from './analitica';
 import { SEP, celdaNumero, celdaTexto } from './movimientos';
+import {
+  SEDE_LABEL,
+  UNIDAD_CON_SEDE,
+  enFiltroUnidad,
+  etiquetaFiltroUnidad,
+  etiquetaUnidadMovimiento,
+  partirFiltroUnidad,
+  tieneSede,
+  type Sede,
+} from './sedes';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -29,7 +39,7 @@ export const PERIODO_INFORME_LABEL: Record<PeriodoInforme, string> = {
 export interface ParamsInforme {
   desde: string;
   hasta: string;
-  /** "" = todas las unidades */
+  /** "" = todas las unidades; "UBER" = UBER total; "UBER:SALTA" / "UBER:TUCUMAN" = una plaza. */
   unidad: string;
 }
 
@@ -99,6 +109,8 @@ export interface Informe {
   };
   porUnidad: FilaUnidad[];
   totalUnidades: FilaUnidad;
+  /** Desglose de UBER por plaza (vacío si el informe no incluye UBER). `unidad` = "UBER · Tucumán". */
+  porPlaza: (FilaUnidad & { sede: Sede; cantidad: number })[];
   porMedio: FilaMedio[];
   totalMedios: FilaMedio;
   traspasos: { fecha: string; unidad: string; detalle: string; monto: number }[];
@@ -115,11 +127,17 @@ export function construirInforme(
   emitido = hoyISO(),
 ): Informe {
   const sel = movs
-    .filter((m) => enRango(m.fecha, params) && (!params.unidad || m.unidad === params.unidad))
+    .filter((m) => enRango(m.fecha, params) && enFiltroUnidad(m, params.unidad))
     .sort((a, b) => (a.fecha === b.fecha ? a.created_at.localeCompare(b.created_at) : a.fecha.localeCompare(b.fecha)));
 
   // Por unidad: siempre las operativas + ESTRUCTURA (o solo la elegida).
-  const unidades = params.unidad ? [params.unidad] : [...UNIDADES_OPERATIVAS, 'ESTRUCTURA'];
+  const filtro = partirFiltroUnidad(params.unidad);
+  const unidades = filtro.unidad ? [filtro.unidad] : [...UNIDADES_OPERATIVAS, 'ESTRUCTURA'];
+  const incluyeUber = !filtro.unidad || filtro.unidad === UNIDAD_CON_SEDE;
+  const sedesInforme: Sede[] = !incluyeUber ? [] : filtro.sede ? [filtro.sede] : ['TUCUMAN', 'SALTA'];
+  const pAcc = new Map(
+    sedesInforme.map((s) => [s, { sede: s, unidad: `${UNIDAD_CON_SEDE} · ${SEDE_LABEL[s]}`, ingresos: 0, egresos: 0, retiros: 0, resultado: 0, cantidad: 0 }]),
+  );
   const uAcc = new Map<string, FilaUnidad>(unidades.map((u) => [u, { unidad: u, ingresos: 0, egresos: 0, retiros: 0, resultado: 0 }]));
   const mAcc = new Map<MedioPago, FilaMedio>(MEDIOS_PAGO.map((m) => [m, { medio: m, ingresos: 0, egresos: 0, neto: 0, cantidad: 0 }]));
   let ingresos = 0;
@@ -148,10 +166,17 @@ export function construirInforme(
     }
     if (md) md.cantidad += 1;
     uAcc.set(m.unidad, u);
+    const pl = tieneSede(m.unidad) ? pAcc.get(m.sede) : undefined;
+    if (pl) {
+      pl.cantidad += 1;
+      if (m.tipo === 'INGRESO') pl.ingresos += m.monto;
+      else if (retiro) pl.retiros += m.monto;
+      else pl.egresos += m.monto;
+    }
     return {
       id: m.id,
       fecha: m.fecha,
-      unidad: m.unidad,
+      unidad: etiquetaUnidadMovimiento(m),
       tipo: m.tipo === 'INGRESO' ? 'Ingreso' : retiro ? 'Retiro' : 'Egreso',
       categoria: m.categoria,
       patente: m.vehiculo_id ? patentes.get(m.vehiculo_id) ?? '' : '',
@@ -196,13 +221,20 @@ export function construirInforme(
       }),
       { unidad: 'Total', ingresos: 0, egresos: 0, retiros: 0, resultado: 0 },
     ),
+    porPlaza: [...pAcc.values()].map((p) => ({
+      ...p,
+      ingresos: r2(p.ingresos),
+      egresos: r2(p.egresos),
+      retiros: r2(p.retiros),
+      resultado: r2(p.ingresos - p.egresos),
+    })),
     porMedio,
     totalMedios: porMedio.reduce(
       (t, m) => ({ ...t, ingresos: r2(t.ingresos + m.ingresos), egresos: r2(t.egresos + m.egresos), neto: r2(t.neto + m.neto), cantidad: t.cantidad + m.cantidad }),
       { medio: 'EFECTIVO' as MedioPago, ingresos: 0, egresos: 0, neto: 0, cantidad: 0 },
     ),
     traspasos: traspasos
-      .filter((t) => enRango(t.fecha, params) && (!params.unidad || t.unidad === params.unidad))
+      .filter((t) => enRango(t.fecha, params) && enFiltroUnidad(t, params.unidad))
       .sort((a, b) => a.fecha.localeCompare(b.fecha))
       .map((t) => ({
         fecha: t.fecha,
@@ -217,12 +249,22 @@ export function construirInforme(
 /** "01/12/2026" */
 export const fechaCorta = (iso: string) => (iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
 
+/** Nombre de la fila de unidad: con una sola plaza elegida, "UBER · Salta". */
+export const etiquetaFilaUnidad = (inf: Informe, unidad: string) =>
+  unidad === UNIDAD_CON_SEDE && inf.porPlaza.length === 1 && inf.porPlaza[0] ? inf.porPlaza[0].unidad : unidad;
+
+/** Filas de plaza que van debajo de UBER (solo si se ven las dos). */
+export const plazasBajoUber = (inf: Informe) => (inf.porPlaza.length > 1 ? inf.porPlaza : []);
+
+/** "UBER Salta", "UBER", "Todas"… */
+export const textoUnidadInforme = (p: ParamsInforme) => etiquetaFiltroUnidad(p.unidad);
+
 export function textoPeriodo(p: ParamsInforme): string {
   return `${fechaCorta(p.desde)} al ${fechaCorta(p.hasta)}`;
 }
 
 export function nombreArchivoInforme(p: ParamsInforme, ext: 'pdf' | 'csv'): string {
-  return `rolher-informe-${p.unidad ? p.unidad.toLowerCase() + '-' : ''}${p.desde}_a_${p.hasta}.${ext}`;
+  return `rolher-informe-${p.unidad ? p.unidad.toLowerCase().replace(':', '-') + '-' : ''}${p.desde}_a_${p.hasta}.${ext}`;
 }
 
 /** Querystring para /informe. */

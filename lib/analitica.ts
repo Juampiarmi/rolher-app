@@ -1,4 +1,5 @@
 /** Analítica ejecutiva del Dashboard: períodos con comparación, participación, top de egresos y reservas. Pura. */
+import { enFiltroUnidad } from './sedes';
 import { esRetiro, type Movimiento } from './types';
 import { hoyISO, parseISODate, sumarDias, toISODate } from './format';
 
@@ -88,7 +89,7 @@ export function resumen(movs: Movimiento[], unidad: string | null, desde: string
   let egresos = 0;
   let retiros = 0;
   for (const m of movs) {
-    if (unidad && m.unidad !== unidad) continue;
+    if (!enFiltroUnidad(m, unidad)) continue;
     if (!enRango(m.fecha, desde, hasta)) continue;
     if (m.tipo === 'INGRESO') ingresos += m.monto;
     else if (esRetiro(m)) retiros += m.monto;
@@ -195,7 +196,7 @@ export function topCategoriasEgresos(
   for (const m of movs) {
     // Solo gastos operativos: los retiros de socios se informan aparte.
     if (m.tipo !== 'EGRESO' || esRetiro(m)) continue;
-    if (unidad && m.unidad !== unidad) continue;
+    if (!enFiltroUnidad(m, unidad)) continue;
     if (!enRango(m.fecha, desde, hasta)) continue;
     acc.set(m.categoria, (acc.get(m.categoria) ?? 0) + m.monto);
     total += m.monto;
