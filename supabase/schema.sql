@@ -1119,6 +1119,14 @@ insert into public.categorias (nombre, tipo, orden)
 values ('Reintegro GNC', 'INGRESO', 15)
 on conflict (tipo, lower(nombre)) do nothing;
 
+-- Categorías por defecto agregadas en la migración 010 (idempotente, no toca existentes).
+insert into public.categorias (nombre, tipo, orden) values
+  ('Siniestros', 'INGRESO', 60),
+  ('Cuotas planes de ahorro', 'EGRESO', 63),
+  ('Alquiler oficina / galpón', 'EGRESO', 65),
+  ('Viáticos', 'EGRESO', 77)
+on conflict (tipo, lower(nombre)) do nothing;
+
 -- =====================================================================
 -- 14. Novedades y pendientes de recepción (= migración 008)
 -- =====================================================================
