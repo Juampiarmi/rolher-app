@@ -43,7 +43,7 @@ export const CATEGORIAS_SUGERIDAS: Partial<Record<string, Partial<Record<TipoMov
 };
 
 export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
-  INGRESO: ['Viajes', 'Reintegro GNC', 'Alquiler', 'Hospedaje', 'Servicios', 'Ventas', 'Siniestros', 'Otros ingresos'],
+  INGRESO: ['Viajes', 'Reintegro GNC', 'Alquiler', 'Hospedaje', 'Servicios', 'Ventas', 'Venta de autos', 'Siniestros', 'Otros ingresos'],
   EGRESO: [
     'Combustible',
     'Mantenimiento',
@@ -54,6 +54,7 @@ export const CATEGORIAS: Record<TipoMovimiento, readonly string[]> = {
     'Honorarios contables',
     'Cuotas planes de ahorro',
     'Alquiler oficina / galpón',
+    'Compra de autos',
     'Sueldos',
     'Insumos',
     'Viáticos',

@@ -1127,6 +1127,12 @@ insert into public.categorias (nombre, tipo, orden) values
   ('Viáticos', 'EGRESO', 77)
 on conflict (tipo, lower(nombre)) do nothing;
 
+-- Compra y venta de autos (migración 011; idempotente, no toca existentes).
+insert into public.categorias (nombre, tipo, orden) values
+  ('Venta de autos', 'INGRESO', 55),
+  ('Compra de autos', 'EGRESO', 67)
+on conflict (tipo, lower(nombre)) do nothing;
+
 -- =====================================================================
 -- 14. Novedades y pendientes de recepción (= migración 008)
 -- =====================================================================
