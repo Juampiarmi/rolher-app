@@ -8,7 +8,8 @@ import { MovimientoFormulario } from '@/components/movimientos/MovimientoFormula
 import { deleteMovimiento, updateMovimiento } from '@/lib/data';
 import { formatFecha, formatFechaHora, formatMoneda } from '@/lib/format';
 import { MEDIO_PAGO_LABEL, type Cuota, type Movimiento, type Vehiculo } from '@/lib/types';
-import { formDesdeMovimiento, mostrarPatente } from '@/lib/validation';
+import { formDesdeMovimiento } from '@/lib/validation';
+import { PatenteMercosur } from '@/components/PatenteMercosur';
 
 type Modo = 'ver' | 'editar' | 'eliminar';
 
@@ -105,7 +106,7 @@ export function MovimientoDetalle({ movimiento: m, cuotas, vehiculos, onClose, o
             </Fila>
             {patente && (
               <Fila label="Patente">
-                <span className="font-mono tracking-wider">{mostrarPatente(patente)}</span>
+                <PatenteMercosur patente={patente} tamano="sm" />
               </Fila>
             )}
             {m.descripcion && <Fila label="Descripción">{m.descripcion}</Fila>}

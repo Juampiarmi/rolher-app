@@ -309,7 +309,7 @@ export function TurnosMucamas() {
       <GeaToast aviso={aviso} onCerrar={() => setAviso(null)} />
 
       {cargando ? (
-        <LoadingState texto="Cargando turnos…" />
+        <LoadingState texto="Cargando turnos…" forma="gea" />
       ) : error ? (
         <ErrorState
           mensaje={error}

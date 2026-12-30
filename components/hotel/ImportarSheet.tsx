@@ -27,11 +27,11 @@ const PROBLEMAS_VISIBLES = 6;
 
 function Dato({ titulo, valor, detalle, tono = 'neutro' }: { titulo: string; valor: string; detalle?: string; tono?: 'neutro' | 'ingreso' | 'egreso' }) {
   return (
-    <div className="rounded-xl border border-[#D8CDBE] bg-white/80 p-3">
+    <div className="rounded-xl border border-gea-borde bg-white/80 p-3">
       <p className="text-xs font-medium text-stone-600">{titulo}</p>
       <p
         className={`mt-0.5 text-lg font-semibold tabular-nums ${
-          tono === 'ingreso' ? 'text-emerald-700' : tono === 'egreso' ? 'text-orange-700' : 'text-[#2D2C2A]'
+          tono === 'ingreso' ? 'text-emerald-700' : tono === 'egreso' ? 'text-orange-700' : 'text-gea-grafito'
         }`}
       >
         {valor}
@@ -130,8 +130,8 @@ export function ImportarSheet({ abierto, onClose, onImportado }: Props) {
   return (
     <Sheet abierto={abierto} onClose={cerrar} titulo="Importar Excel / CSV" bloqueado={guardando} ancho="2xl">
       <div className="space-y-4">
-        <div className="relative overflow-hidden rounded-xl border border-[#D8CDBE] bg-[#F3EEE7] p-4 pl-5">
-          <span className="absolute inset-y-0 left-0 w-1 bg-[#FF3385]" aria-hidden />
+        <div className="relative overflow-hidden rounded-xl border border-gea-borde bg-gea-lino p-4 pl-5">
+          <span className="absolute inset-y-0 left-0 w-1 bg-gea-rosa" aria-hidden />
           <p className="text-sm text-stone-700">
             Subí la planilla del mes (<b>.xlsx</b> con las hojas Ingresos y Egresos, o un <b>.csv</b> de cada hoja). Primero ves qué se va a
             cargar y recién al confirmar se guarda. Todo entra como <b>Privado</b>: nada pasa a RolHer hasta que lo declares.
@@ -151,12 +151,12 @@ export function ImportarSheet({ abierto, onClose, onImportado }: Props) {
           />
           <label
             htmlFor={`${uid}-archivo`}
-            className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[#D8CDBE] bg-white/70 px-4 py-4 text-center transition hover:border-[#2D2C2A]/40 hover:bg-white ${
+            className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-gea-borde bg-white/70 px-4 py-4 text-center transition hover:border-gea-grafito/40 hover:bg-white ${
               leyendo || guardando ? 'pointer-events-none opacity-60' : ''
             }`}
           >
             {leyendo ? <Loader2 className="h-6 w-6 animate-spin text-stone-600" aria-hidden /> : <Upload className="h-6 w-6 text-stone-600" aria-hidden />}
-            <span className="text-base font-semibold text-[#2D2C2A]">
+            <span className="text-base font-semibold text-gea-grafito">
               {leyendo ? 'Leyendo la planilla…' : archivos.length ? 'Elegir otro archivo' : 'Elegir archivo .xlsx o .csv'}
             </span>
             {archivos.length > 0 && !leyendo && (

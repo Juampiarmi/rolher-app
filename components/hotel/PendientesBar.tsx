@@ -42,17 +42,17 @@ export function PendientesBar({
   }
 
   return (
-    <section aria-label="Pendientes de recepción" className="overflow-hidden rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/90 shadow-sm backdrop-blur">
+    <section aria-label="Pendientes de recepción" className="overflow-hidden rounded-2xl border border-gea-borde bg-gea-lino/90 shadow-sm backdrop-blur">
       <button
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
         aria-controls={`${uid}-lista`}
-        className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-[#2D2C2A] transition hover:bg-[#E9E1D6]/60"
+        className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-gea-grafito transition hover:bg-gea-beige/60"
       >
         <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden>
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF3385] opacity-40 motion-reduce:hidden" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF3385]" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gea-rosa opacity-40 motion-reduce:hidden" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-gea-rosa" />
         </span>
         <span className="min-w-0 flex-1 truncate">
           <b className="font-semibold tabular-nums">
@@ -64,18 +64,18 @@ export function PendientesBar({
       </button>
 
       <Desplegable abierto={abierto} id={`${uid}-lista`}>
-        <div className="border-t border-[#D8CDBE]/80">
-          <ul className="divide-y divide-[#D8CDBE]/60">
+        <div className="border-t border-gea-borde/80">
+          <ul className="divide-y divide-gea-borde/60">
             {pendientes.map((p) => {
               const fuera = saliendo.has(p.id);
               return (
                 <li
                   key={p.id}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 transition-all duration-500 ${fuera ? 'opacity-40' : 'opacity-100'}`}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 transition-all duration-500 ${fuera ? 'bg-emerald-50/40' : 'opacity-100'}`}
                 >
                   <NotebookPen className="h-4 w-4 shrink-0 text-stone-400" aria-hidden />
                   <div className="min-w-0 flex-1">
-                    <p className={`break-words text-sm text-[#2D2C2A] decoration-stone-500 transition-all duration-500 ${fuera ? 'line-through' : ''}`}>{p.texto}</p>
+                    <p className={`break-words text-sm text-gea-grafito decoration-stone-500 transition-all duration-500 ${fuera ? 'line-through opacity-50' : ''}`}>{p.texto}</p>
                     <p className="text-xs text-stone-500">
                       {formatFecha(p.fecha)} · {TURNO_RECEPCION_LABEL[p.turno_recepcion]}
                       {p.recepcionista ? ` · ${p.recepcionista}` : ''}
@@ -86,9 +86,14 @@ export function PendientesBar({
                     onClick={() => void resolver(p)}
                     disabled={fuera}
                     aria-label={`Marcar resuelta: ${p.texto}`}
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-[#D8CDBE] bg-white px-3.5 text-sm font-semibold text-[#2D2C2A] transition hover:border-[#2D2C2A] disabled:opacity-60"
+                    className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-semibold transition duration-200 active:scale-[0.96] ${
+                      fuera
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-gea-borde bg-white text-gea-grafito hover:border-gea-grafito disabled:opacity-60'
+                    }`}
                   >
-                    Resuelta <Check className="h-4 w-4" aria-hidden />
+                    Resuelta{' '}
+                    <Check key={fuera ? 'ok' : 'no'} className={`h-4 w-4 ${fuera ? 'animate-[tilde-ok_.35s_ease-out]' : ''}`} aria-hidden />
                   </button>
                 </li>
               );

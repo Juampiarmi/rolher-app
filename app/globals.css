@@ -1,3 +1,5 @@
+@import './tema.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,10 +10,75 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply text-slate-900 antialiased;
+    background-color: var(--fondo);
     /* Cifras de ancho fijo en toda la app: montos, KPIs, % y tablas quedan alineados. */
     font-variant-numeric: tabular-nums;
-    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-family: var(--font-texto), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  /* Títulos: Inter Tight en RolHer, Jost en GEA Suites (ver [data-app=gea]). */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulo), var(--font-texto), ui-sans-serif, system-ui, sans-serif;
+  }
+  /* GEA Suites: Jost en todo el módulo (también en hojas y avisos que se montan fuera del <main>). */
+  html[data-app='gea'] {
+    --font-texto: var(--font-jost);
+    --font-titulo: var(--font-jost);
+  }
+  /* Íconos con trazo uniforme de 1.75px en toda la app. */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+  /* Etiquetas chicas en mayúsculas: tracking amplio (un tracking-* explícito siempre gana). */
+  :where(.uppercase) {
+    letter-spacing: 0.06em;
+  }
+  /* Transición suave al cambiar de tema (solo colores; se desactiva un instante en el cambio). */
+  html.cambiando-tema *,
+  html.cambiando-tema *::before,
+  html.cambiando-tema *::after {
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, fill 0.25s ease !important;
+  }
+  /* Fondo con profundidad: RolHer grilla de puntos + luz arriba; GEA halos cálidos + grano. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 26rem at 50% -8rem, rgb(15 118 110 / 0.07), transparent 70%),
+      radial-gradient(rgb(15 23 42 / 0.035) 1px, transparent 1.2px) 0 0 / 22px 22px;
+  }
+  html.dark body::before {
+    background:
+      radial-gradient(60rem 28rem at 50% -8rem, rgb(52 211 166 / 0.08), transparent 70%),
+      radial-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1.2px) 0 0 / 22px 22px;
+  }
+  html[data-app='gea'] body {
+    background-color: #F6F1EA;
+  }
+  html[data-app='gea'] body::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px 160px,
+      radial-gradient(56rem 32rem at 100% -6%, rgb(255 51 133 / 0.06), transparent 65%),
+      radial-gradient(40rem 28rem at -10% 30%, rgb(233 225 214 / 0.65), transparent 70%),
+      radial-gradient(36rem 24rem at 0% 105%, rgb(216 205 190 / 0.45), transparent 70%),
+      linear-gradient(180deg, #FBF8F4 0%, #F7F2EC 55%, #F4EEE6 100%);
+    opacity: 1;
+  }
+  html.dark[data-app='gea'] body {
+    background-color: #0B1220;
+  }
+  html.dark[data-app='gea'] body::before {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px 160px,
+      radial-gradient(56rem 32rem at 100% -6%, rgb(255 51 133 / 0.08), transparent 65%),
+      radial-gradient(40rem 28rem at -10% 30%, rgb(233 225 214 / 0.06), transparent 70%),
+      radial-gradient(36rem 24rem at 0% 105%, rgb(233 225 214 / 0.04), transparent 70%),
+      #0B1220;
   }
   /* Nunca menos de 16px en controles: evita el auto-zoom de iOS Safari. */
   input,
@@ -23,10 +90,60 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
+    @apply rounded-tarjeta border border-slate-200/80 bg-white shadow-card;
   }
   .card-interactiva {
-    @apply card transition duration-200 ease-out hover:-translate-y-px hover:border-slate-300 hover:shadow-card-hover;
+    @apply card transition duration-200 ease-out hover:-translate-y-px hover:border-slate-300 hover:shadow-card-hover active:scale-[0.985];
+  }
+  /* Tarjeta protagonista (Resultado neto / Saldo total): grafito en claro, panel nocturno en oscuro. */
+  .tarjeta-hero {
+    --hero-tinta: #ffffff;
+    --hero-suave: #cbd5e1;
+    --hero-tenue: #94a3b8;
+    --hero-icono: rgb(255 255 255 / 0.1);
+    --hero-negativo: #fda4af;
+    color: var(--hero-tinta);
+    border-color: #0f172a;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    box-shadow: 0 10px 30px -12px rgb(15 23 42 / 0.45);
+  }
+  html.dark .tarjeta-hero {
+    --hero-tinta: #f4f7fc;
+    --hero-suave: #b9c6dc;
+    --hero-tenue: #8796b0;
+    --hero-icono: rgb(52 211 166 / 0.14);
+    --hero-negativo: #ff9fb6;
+    border-color: #2a3b5c;
+    background:
+      radial-gradient(22rem 10rem at 100% 0%, rgb(52 211 166 / 0.14), transparent 70%),
+      linear-gradient(160deg, #18263f 0%, #111a2b 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 30px -16px rgb(0 0 0 / 0.6);
+  }
+  .tarjeta-hero.hero-gea {
+    border-color: transparent;
+    background: #2d2c2a;
+    --hero-suave: #d6d3d1;
+    --hero-tenue: #a8a29e;
+  }
+  html.dark .tarjeta-hero.hero-gea {
+    --hero-tinta: #f1e6d6;
+    --hero-suave: #d9cbb8;
+    --hero-tenue: #a99c8b;
+    border-color: #33405a;
+    background:
+      radial-gradient(22rem 10rem at 100% 0%, rgb(233 225 214 / 0.1), transparent 70%),
+      linear-gradient(160deg, #1a2741 0%, #121b2d 100%);
+  }
+  /* Contenedor translúcido para íconos clave (KPIs, tarjetas, acciones). */
+  .icono-caja {
+    @apply grid shrink-0 place-items-center rounded-xl bg-slate-900/[0.045] text-slate-600 ring-1 ring-inset ring-slate-900/[0.06];
+  }
+  /* Esqueleto vidriado de carga. */
+  .esqueleto {
+    @apply rounded-lg;
+    background: linear-gradient(90deg, rgb(var(--slate-200) / 0.55) 25%, rgb(var(--slate-100) / 0.9) 37%, rgb(var(--slate-200) / 0.55) 63%);
+    background-size: 400% 100%;
+    animation: brillo-esqueleto 1.4s ease infinite;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-slate-700;
@@ -44,18 +161,24 @@
     @apply border-rose-400 focus:border-rose-500 focus:ring-rose-500/15;
   }
   .btn {
-    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition
-      focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed;
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition duration-150 ease-out
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100;
   }
   .btn-primary {
-    @apply btn bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 disabled:bg-slate-300 disabled:text-slate-500;
+    @apply btn bg-slate-900 text-white shadow-sm hover:bg-slate-800 active:bg-slate-950 disabled:bg-slate-300 disabled:text-slate-500;
   }
   .btn-secondary {
     @apply btn border border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400;
   }
   /* 44px de alto: área táctil cómoda (guías de iOS y Android). */
   .chip {
-    @apply inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition;
+    @apply inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition duration-200 ease-out active:scale-[0.97];
+  }
+  /* Selectores tipo pestaña: la opción elegida entra con un "pop" suave. */
+  .chip[aria-pressed='true'],
+  [role='radio'][aria-checked='true'],
+  [role='tab'][aria-selected='true'] {
+    animation: seg-pop 0.22s ease-out;
   }
   /* Superficies de vidrio esmerilado: barra superior, filtros fijos, barra inferior y hojas modales. */
   .glass {
@@ -71,6 +194,11 @@
       @apply bg-white;
     }
   }
+}
+
+/* En oscuro el vidrio de la barra superior e inferior lleva una luz fina en el borde. */
+html.dark .glass {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 /* Espacio para la barra inferior + área segura del iPhone. */
@@ -92,13 +220,33 @@
 }
 /* GEA Suites: destello suave al declarar y entrada del aviso flotante. */
 @keyframes gea-destello {
-  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); background-color: rgba(209, 250, 229, 0.95); }
-  35% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22); }
-  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% { box-shadow: 0 0 0 0 rgb(var(--emerald-500) / 0); background-color: rgb(var(--emerald-100) / 0.95); }
+  35% { box-shadow: 0 0 0 4px rgb(var(--emerald-500) / 0.22); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--emerald-500) / 0); }
 }
 @keyframes gea-pulso {
   0% { box-shadow: 0 0 0 0 rgba(255, 51, 133, 0.35); }
   100% { box-shadow: 0 0 0 10px rgba(255, 51, 133, 0); }
+}
+@keyframes seg-pop {
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+@keyframes brillo-esqueleto {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+/* Selector Sol / Luna: el ícono entra girando. */
+@keyframes tema-giro {
+  from { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+/* Marca de "resuelta": un tilde que se afirma. */
+@keyframes tilde-ok {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
 }
 @keyframes gea-toast {
   from { opacity: 0; transform: translateY(10px) scale(0.98); }
@@ -127,6 +275,9 @@
     background: #fff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  body::before {
+    display: none !important;
   }
   .no-print,
   [data-app-chrome] {

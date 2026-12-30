@@ -108,7 +108,11 @@ public/         Service worker, manifest e íconos (RolHer en la raíz, GEA Suit
 
 ## Convenciones de UI
 
-- Fondo `bg-slate-50`, tarjetas `.card` (`border-slate-200/80`, sombra sutil), mobile-first.
+- **Temas**: Modo Claro (A · Ejecutivo claro / Boutique vidrio, por defecto) y Modo Oscuro (B · Tablero nocturno), con selector Sol / Luna en la barra superior. La elección vive en `localStorage` (`rolher-tema`) y un script en `<head>` la aplica antes de pintar (sin parpadeo). Las paletas de Tailwind (`slate`, `teal`, `orange`, `gea-*`, etc.) leen canales RGB de `app/tema.css`, así cada clase cambia sola de tema. Al imprimir siempre sale la versión clara.
+- Tipografías autoalojadas con `next/font`: Inter Tight (títulos) + Inter en RolHer, Jost en GEA Suites (`html[data-app=gea]`). Montos con `tabular-nums`.
+- Fondo `#F5F6F8` con grilla de puntos tenue (RolHer) o crema con halos y grano (GEA); tarjetas `.card` con radio de 14px, sombra amplia y suave en claro y luz superior interna en oscuro; `.tarjeta-hero` para Resultado neto / Saldo total. Mobile-first.
+- Patentes con `<PatenteMercosur />` (chapa Mercosur blanca con franja azul `#0033A0`; formato viejo en chapa negra). Solo presentación: el dato guardado no cambia.
+- Carga con esqueletos vidriados (`LoadingState forma="kpis" | "lista" | "tarjetas" | "gea"`).
 - Inputs `.input`: `h-12` (48px) y `text-base` (16px), para evitar el auto-zoom de iOS.
 - Formularios en `grid grid-cols-1 sm:grid-cols-2 gap-4`.
 - Gráfico: ingresos `#0d9488`, egresos `#ea580c` (paleta validada para daltonismo).

@@ -15,7 +15,7 @@ export const GEA = {
 
 /** Vidrio esmerilado de GEA (tarjetas sobre el fondo crema). Sin color de fondo: se suma aparte. */
 export const GEA_VIDRIO_BASE =
-  'rounded-2xl border border-white/70 shadow-sm backdrop-blur-md transition-[box-shadow,border-color] duration-200 hover:border-white hover:shadow-md';
+  'rounded-2xl border border-vidrio/70 shadow-sm backdrop-blur-md transition-[box-shadow,border-color] duration-200 hover:border-vidrio hover:shadow-md';
 export const GEA_VIDRIO = `${GEA_VIDRIO_BASE} bg-white/75`;
 
 /*
@@ -77,7 +77,7 @@ export function GeaMarca() {
   return (
     <span className="flex items-center gap-2.5">
       <GeaIsotipo className="h-9 w-9" />
-      <span className="flex flex-col leading-none text-[#2D2C2A]">
+      <span className="flex flex-col leading-none text-gea-grafito">
         <span className="flex items-end gap-1.5">
           <GeaLogotipo className="h-[15px] w-auto" titulo="GEA" />
           <span className="text-[15px] font-medium leading-none tracking-[0.02em]">Suites</span>
@@ -93,13 +93,13 @@ export function GeaMarca() {
 /** Encabezado de la página /hotel-interno: placa beige con el isotipo grande y filete rosa. */
 export function GeaEncabezado({ subtitulo, accion }: { subtitulo: string; accion?: React.ReactNode }) {
   return (
-    <div className="relative mb-5 overflow-hidden rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7] p-4 sm:p-5">
-      <span className="absolute inset-y-0 left-0 w-1.5 bg-[#FF3385]" aria-hidden />
+    <div className="relative mb-5 overflow-hidden rounded-2xl border border-gea-borde bg-gea-lino p-4 sm:p-5">
+      <span className="absolute inset-y-0 left-0 w-1.5 bg-gea-rosa" aria-hidden />
       <div className="flex flex-col gap-3 pl-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <GeaIsotipo className="h-12 w-12 shrink-0 drop-shadow-sm sm:h-14 sm:w-14" />
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-end gap-x-2 gap-y-1 text-[#2D2C2A]">
+            <h1 className="flex flex-wrap items-end gap-x-2 gap-y-1 text-gea-grafito">
               <GeaLogotipo className="h-[22px] w-auto sm:h-6" titulo="GEA" />
               <span className="text-2xl font-medium leading-none tracking-[0.02em]">Suites</span>
               <span className="text-xs font-semibold uppercase leading-none tracking-[0.12em] text-stone-600">Interno</span>
@@ -118,15 +118,15 @@ export function GeaAccesoRapido() {
   return (
     <Link
       href="/hotel-interno"
-      className="group relative mb-5 flex min-h-[64px] items-center gap-3 overflow-hidden rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7] p-3 pl-4 transition hover:bg-[#EFE8DF] print:hidden"
+      className="group relative mb-5 flex min-h-[64px] items-center gap-3 overflow-hidden rounded-2xl border border-gea-borde bg-gea-lino p-3 pl-4 transition hover:bg-gea-beige print:hidden"
     >
-      <span className="absolute inset-y-0 left-0 w-1.5 bg-[#FF3385]" aria-hidden />
+      <span className="absolute inset-y-0 left-0 w-1.5 bg-gea-rosa" aria-hidden />
       <GeaIsotipo className="h-11 w-11 shrink-0" />
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-[#2D2C2A]">Entrar a GEA Suites · Interno</span>
+        <span className="block text-base font-semibold text-gea-grafito">Entrar a GEA Suites · Interno</span>
         <span className="block text-sm text-stone-600">Caja diaria y turnos de mucamas</span>
       </span>
-      <ArrowRight className="h-5 w-5 shrink-0 text-[#2D2C2A] transition group-hover:translate-x-0.5" aria-hidden />
+      <ArrowRight className="h-5 w-5 shrink-0 text-gea-grafito transition group-hover:translate-x-0.5" aria-hidden />
     </Link>
   );
 }

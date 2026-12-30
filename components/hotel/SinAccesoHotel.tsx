@@ -52,23 +52,23 @@ export function SinAccesoHotel({ estado }: { estado: Exclude<EstadoAccesoHotel, 
   };
 
   return (
-    <div className="mx-auto mt-4 max-w-lg overflow-hidden rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]">
-      <div className="h-1.5 bg-[#FF3385]" aria-hidden />
+    <div className="mx-auto mt-4 max-w-lg overflow-hidden rounded-2xl border border-gea-borde bg-gea-lino">
+      <div className="h-1.5 bg-gea-rosa" aria-hidden />
       <div className="p-5 sm:p-6">
         <div className="flex items-center gap-3">
           <GeaIsotipo className="h-12 w-12 shrink-0" titulo="GEA Suites" />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-stone-600">GEA Suites · Interno</p>
-            <h1 className="text-lg font-semibold text-[#2D2C2A]">{titulo}</h1>
+            <h1 className="text-lg font-semibold text-gea-grafito">{titulo}</h1>
           </div>
         </div>
         <p className="mt-4 text-[15px] leading-relaxed text-stone-700">{texto}</p>
 
         {estado !== 'error' && (
-          <div className="mt-4 rounded-xl border border-[#D8CDBE] bg-white/80 p-4">
+          <div className="mt-4 rounded-xl border border-gea-borde bg-white/80 p-4">
             {email && (
               <p className="text-sm text-stone-700">
-                Tu email: <span className="break-all font-semibold text-[#2D2C2A]">{email}</span>
+                Tu email: <span className="break-all font-semibold text-gea-grafito">{email}</span>
               </p>
             )}
             <p className="mt-2 text-sm font-medium text-stone-700">Quien administra Supabase tiene que:</p>
@@ -77,7 +77,7 @@ export function SinAccesoHotel({ estado }: { estado: Exclude<EstadoAccesoHotel, 
               <li>Abrir Supabase → SQL Editor → New query.</li>
               <li>Pegar esto y tocar Run:</li>
             </ol>
-            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-[#2D2C2A] p-3 font-mono text-[13px] leading-relaxed text-stone-100">
+            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-gea-grafito p-3 font-mono text-[13px] leading-relaxed text-stone-100">
               {sql}
             </pre>
             <button type="button" onClick={() => void copiar()} className="btn-secondary mt-3 w-full" aria-live="polite">

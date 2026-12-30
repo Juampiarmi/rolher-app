@@ -49,7 +49,7 @@ export function GeaToast({ aviso, onCerrar }: { aviso: Aviso | null; onCerrar: (
         <div
           key={aviso.texto}
           role={aviso.tono === 'ok' ? 'status' : 'alert'}
-          className="pointer-events-auto relative flex w-full max-w-md animate-[gea-toast_.28s_ease-out] items-start gap-2.5 rounded-2xl border border-white/10 bg-[#2D2C2A]/90 py-2 pl-3.5 pr-1 text-sm text-white shadow-2xl backdrop-blur-md"
+          className="pointer-events-auto relative flex w-full max-w-md animate-[gea-toast_.28s_ease-out] items-start gap-2.5 rounded-2xl border border-white/10 bg-gea-grafito/90 py-2 pl-3.5 pr-1 text-sm text-white shadow-2xl backdrop-blur-md"
         >
           {aviso.tono === 'ok' ? (
             <CheckCircle2 className="mt-2.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
@@ -60,7 +60,7 @@ export function GeaToast({ aviso, onCerrar }: { aviso: Aviso | null; onCerrar: (
           <button type="button" onClick={onCerrar} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label="Cerrar aviso">
             <X className="h-4 w-4" aria-hidden />
           </button>
-          <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-[#FF3385]/60 to-transparent" aria-hidden />
+          <span className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gea-rosa/60 to-transparent" aria-hidden />
         </div>
       )}
     </div>
@@ -71,7 +71,7 @@ export function GeaToast({ aviso, onCerrar }: { aviso: Aviso | null; onCerrar: (
 export function EstadoVacio({ icono: Icono, titulo, texto, children }: { icono: LucideIcon; titulo: string; texto?: string; children?: ReactNode }) {
   return (
     <Vidrio className="flex flex-col items-center px-6 py-10 text-center">
-      <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[#F3EEE7] text-stone-500 ring-1 ring-inset ring-[#D8CDBE]">
+      <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gea-lino text-stone-500 ring-1 ring-inset ring-gea-borde">
         <Icono className="h-6 w-6" aria-hidden />
       </span>
       <p className="max-w-sm break-words font-semibold text-slate-900">{titulo}</p>

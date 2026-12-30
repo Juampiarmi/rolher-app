@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import {
+  Moon,
   ArrowLeftRight,
   CalendarDays,
   Car,
@@ -125,6 +126,17 @@ const SECCIONES: Seccion[] = [
       <>Con <b>UBER</b> elegida aparece <b>Total · Tucumán · Salta</b> para ver las dos plazas juntas o cada una por separado.</>,
       <>Los filtros (unidad, tipo, medio de pago, categoría, patente y búsqueda) valen para las dos vistas. <b>Exportar CSV</b> descarga exactamente lo filtrado.</>,
       <>Tocá cualquier movimiento para ver quién lo cargó, editarlo o eliminarlo.</>,
+    ],
+  },
+  {
+    id: 'tema',
+    icon: Moon,
+    titulo: 'Modo claro y modo oscuro',
+    resumen: 'Para trabajar de día o de noche.',
+    pasos: [
+      <>Tocá el <b>sol</b> o la <b>luna</b> en la barra de arriba para alternar entre <b>Modo Claro</b> y <b>Modo Oscuro</b>.</>,
+      <>La elección queda guardada <b>en ese celular o computadora</b>: cada dispositivo recuerda la suya. Siempre arranca en claro la primera vez.</>,
+      <>Vale para RolHer y para GEA Suites. Solo cambia los colores: los datos son exactamente los mismos.</>,
     ],
   },
 ];

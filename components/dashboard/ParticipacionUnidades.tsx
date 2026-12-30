@@ -54,7 +54,7 @@ export function ParticipacionUnidades({ datos, resaltar }: { datos: Participacio
                 outerRadius="100%"
                 startAngle={90}
                 endAngle={-270}
-                stroke="#ffffff"
+                stroke="rgb(var(--white))"
                 strokeWidth={2}
                 isAnimationActive={false}
               >

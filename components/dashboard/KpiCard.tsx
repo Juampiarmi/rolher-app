@@ -14,7 +14,12 @@ interface Props {
   valor: string;
   detalle?: string;
   icon: LucideIcon;
+  /** Tarjeta protagonista oscura (Resultado neto). */
   destacado?: boolean;
+  /** Borde y fondo con un tinte de acento, sin competir con la protagonista. */
+  acento?: boolean;
+  /** Colorea el monto: ingresos en verde, egresos en naranja. */
+  tono?: 'ingreso' | 'egreso';
   negativo?: boolean;
   tendencia?: Tendencia;
   /** Se muestra cuando no hay base de comparación (o el período no compara). */
@@ -23,11 +28,11 @@ interface Props {
 
 const pct = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
-function Promedio({ valor }: { valor: number }) {
+function Promedio({ valor, destacado }: { valor: number; destacado?: boolean }) {
   return (
-    <span className="flex items-center gap-1.5 text-xs text-slate-500">
-      <CalendarRange className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
-      Promedio: <span className="font-semibold tabular-nums text-slate-700">{formatMoneda(Math.round(valor))}</span> / día
+    <span className={`flex items-center gap-1.5 text-xs ${destacado ? 'text-[color:var(--hero-tenue)]' : 'text-slate-500'}`}>
+      <CalendarRange className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+      Promedio: <span className={`font-semibold tabular-nums ${destacado ? 'text-[color:var(--hero-suave)]' : 'text-slate-700'}`}>{formatMoneda(Math.round(valor))}</span> / día
     </span>
   );
 }
@@ -49,39 +54,48 @@ function Pastilla({ t, destacado }: { t: Tendencia & { valor: number }; destacad
         {pct.format(t.valor)}
         <span className="sr-only">{bueno === null ? '(sin cambios)' : bueno ? '(mejora)' : '(empeora)'}</span>
       </span>
-      <span className={destacado ? 'text-slate-400' : 'text-slate-500'}>{t.texto}</span>
+      <span className={destacado ? 'text-[color:var(--hero-tenue)]' : 'text-slate-500'}>{t.texto}</span>
     </span>
   );
 }
 
-export function KpiCard({ label, valor, detalle, icon: Icon, destacado, negativo, tendencia, promedioDiario }: Props) {
+export function KpiCard({ label, valor, detalle, icon: Icon, destacado, acento, tono, negativo, tendencia, promedioDiario }: Props) {
   const conBase = tendencia && tendencia.valor !== null ? { ...tendencia, valor: tendencia.valor } : null;
+  const colorMonto = negativo
+    ? destacado
+      ? 'text-[color:var(--hero-negativo)]'
+      : 'text-rose-600'
+    : tono === 'ingreso'
+      ? 'text-teal-700'
+      : tono === 'egreso'
+        ? 'text-orange-700'
+        : '';
   return (
     <div
-      className={`card-interactiva flex flex-col p-4 ${
-        destacado ? 'border-slate-900 bg-gradient-to-br from-slate-900 to-slate-800 text-white hover:border-slate-900' : ''
+      className={`card-interactiva flex flex-col p-4 ${destacado ? 'tarjeta-hero' : ''} ${
+        acento && !destacado ? 'border-teal-200/80 bg-gradient-to-br from-white to-teal-50/60' : ''
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className={`text-sm font-medium ${destacado ? 'text-slate-300' : 'text-slate-500'}`}>{label}</p>
-        <span className={`grid h-8 w-8 place-items-center rounded-lg ${destacado ? 'bg-white/10' : 'bg-slate-100'}`}>
-          <Icon className={`h-4 w-4 ${destacado ? 'text-slate-200' : 'text-slate-500'}`} aria-hidden />
+        <p className={`text-sm font-medium ${destacado ? 'text-[color:var(--hero-suave)]' : 'text-slate-500'}`}>{label}</p>
+        <span
+          className={
+            destacado
+              ? 'grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[color:var(--hero-icono)] text-[color:var(--hero-suave)] ring-1 ring-inset ring-white/10'
+              : `icono-caja h-9 w-9 ${tono === 'ingreso' ? 'text-teal-700' : tono === 'egreso' ? 'text-orange-700' : ''}`
+          }
+        >
+          <Icon className="h-4 w-4" aria-hidden />
         </span>
       </div>
-      <p
-        className={`mt-2 truncate text-[26px] font-semibold leading-tight tracking-tight tabular-nums ${
-          negativo ? (destacado ? 'text-rose-300' : 'text-rose-600') : ''
-        }`}
-      >
-        {valor}
-      </p>
+      <p className={`mt-2 truncate font-display text-[26px] font-semibold leading-tight tracking-tight tabular-nums ${colorMonto}`}>{valor}</p>
       <div className="mt-auto space-y-1 pt-2">
         {conBase ? (
           <Pastilla t={conBase} destacado={destacado} />
         ) : promedioDiario !== undefined ? (
-          <Promedio valor={promedioDiario} />
+          <Promedio valor={promedioDiario} destacado={destacado} />
         ) : null}
-        {detalle && <p className={`text-xs ${destacado ? 'text-slate-400' : 'text-slate-500'}`}>{detalle}</p>}
+        {detalle && <p className={`text-xs ${destacado ? 'text-[color:var(--hero-tenue)]' : 'text-slate-500'}`}>{detalle}</p>}
       </div>
     </div>
   );

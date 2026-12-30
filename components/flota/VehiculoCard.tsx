@@ -4,6 +4,7 @@ import { Badge, type Tono } from '@/components/ui';
 import { nivelService, nivelVencimiento, type NivelAlerta, type ResultadoVehiculo } from '@/lib/finance';
 import { formatFecha, formatMoneda } from '@/lib/format';
 import { formatoPatente, mostrarPatente } from '@/lib/validation';
+import { PatenteMercosur } from '@/components/PatenteMercosur';
 import type { Vehiculo } from '@/lib/types';
 
 const TONO: Record<NivelAlerta, Tono> = { ok: 'emerald', proxima: 'amber', vencida: 'rose', sin_dato: 'slate' };
@@ -19,7 +20,9 @@ function Alerta({ icon: Icon, label, nivel, texto }: { icon: LucideIcon; label: 
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <span className="flex items-center gap-2 text-sm text-slate-600">
-        <Icon className="h-4 w-4 text-slate-400" aria-hidden />
+        <span className="icono-caja h-7 w-7 rounded-lg">
+          <Icon className="h-3.5 w-3.5" aria-hidden />
+        </span>
         {label}
       </span>
       <Badge tono={TONO[nivel]}>{texto}</Badge>
@@ -37,10 +40,8 @@ export function VehiculoCard({ v, resultado }: { v: Vehiculo; resultado: Resulta
     <article className="card flex flex-col p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {/* Chapa estilizada */}
-          <p className="inline-flex items-center rounded-md border-2 border-slate-900 bg-white px-2.5 py-0.5 font-mono text-lg font-bold tracking-widest text-slate-900">
-            {mostrarPatente(v.patente)}
-          </p>
+          {/* Chapa argentina dibujada (Mercosur o formato viejo) */}
+          <PatenteMercosur patente={v.patente} />
           <p className="mt-2 truncate text-sm font-medium text-slate-900">
             {v.marca} {v.modelo}
             {v.anio ? <span className="font-normal text-slate-500"> · {v.anio}</span> : null}
@@ -48,7 +49,7 @@ export function VehiculoCard({ v, resultado }: { v: Vehiculo; resultado: Resulta
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <Badge>{v.unidad}</Badge>
-          {formato && <span className="text-[11px] uppercase tracking-wide text-slate-400">{formato === 'MERCOSUR' ? 'Mercosur' : 'Formato viejo'}</span>}
+          {formato && <span className="text-[11px] uppercase tracking-wider text-slate-400">{formato === 'MERCOSUR' ? 'Mercosur' : 'Formato viejo'}</span>}
         </div>
       </div>
 
@@ -100,7 +101,7 @@ export function VehiculoCard({ v, resultado }: { v: Vehiculo; resultado: Resulta
 
       <Link
         href={`/movimientos?vehiculo=${encodeURIComponent(v.id)}&periodo=TODO`}
-        className="mt-3 inline-flex h-11 items-center justify-center rounded-lg border border-slate-200/80 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        className="mt-3 inline-flex h-11 items-center justify-center rounded-lg border border-slate-200/80 text-sm font-medium text-slate-700 transition duration-150 hover:bg-slate-50 active:scale-[0.97]"
       >
         Ver movimientos de {mostrarPatente(v.patente)}
       </Link>

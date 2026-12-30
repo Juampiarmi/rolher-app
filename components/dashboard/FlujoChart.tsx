@@ -58,22 +58,22 @@ export function FlujoChart({ data }: { data: PuntoFlujo[] }) {
       <div className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} barGap={2} barCategoryGap="28%" margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#e2e8f0" />
+            <CartesianGrid vertical={false} stroke="rgb(var(--slate-200))" />
             <XAxis
               dataKey="mes"
               tickFormatter={etiquetaMes}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: '#64748b', fontSize: 12 }}
+              tick={{ fill: 'rgb(var(--slate-500))', fontSize: 12 }}
             />
             <YAxis
               tickFormatter={(v: number) => formatMonedaCompacta(v)}
               tickLine={false}
               axisLine={false}
               width={64}
-              tick={{ fill: '#64748b', fontSize: 12 }}
+              tick={{ fill: 'rgb(var(--slate-500))', fontSize: 12 }}
             />
-            <Tooltip content={<FlujoTooltip />} cursor={{ fill: '#f1f5f9' }} />
+            <Tooltip content={<FlujoTooltip />} cursor={{ fill: 'rgb(var(--slate-100))' }} />
             <Bar dataKey="ingresos" name="Ingresos" fill={COLOR_INGRESO} radius={[4, 4, 0, 0]} maxBarSize={28} />
             <Bar dataKey="egresos" name="Egresos" fill={COLOR_EGRESO} radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart>

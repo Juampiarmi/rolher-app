@@ -332,7 +332,7 @@ export function MovimientoInternoSheet({
                       type="button"
                       aria-pressed={on}
                       onClick={() => setC('recepcionista', on ? '' : r)}
-                      className={`chip max-w-full ${on ? 'border-[#2D2C2A] bg-[#2D2C2A] text-white' : 'border-[#D8CDBE] bg-[#F3EEE7] text-stone-700 hover:bg-[#E9E1D6]'}`}
+                      className={`chip max-w-full ${on ? 'border-gea-grafito bg-gea-grafito text-white' : 'border-gea-borde bg-gea-lino text-stone-700 hover:bg-gea-beige'}`}
                     >
                       <span className="truncate">{r}</span>
                     </button>

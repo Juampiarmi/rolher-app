@@ -36,7 +36,7 @@ export function PlazaChips({ value, onChange, className = '' }: { value: string;
           role="radio"
           aria-checked={o.on}
           onClick={() => onChange(o.v)}
-          className={`inline-flex h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition ${
+          className={`inline-flex h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition duration-200 ease-out active:scale-[0.96] ${
             o.on ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-900'
           }`}
         >

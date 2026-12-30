@@ -215,7 +215,7 @@ export default function DashboardPage() {
       </div>
 
       {cargando && !data ? (
-        <LoadingState texto="Cargando indicadores…" />
+        <LoadingState texto="Cargando indicadores…" forma="kpis" />
       ) : error ? (
         <ErrorState mensaje={error} onRetry={() => void recargar()} />
       ) : kpis && actual ? (
@@ -226,13 +226,14 @@ export default function DashboardPage() {
               valor={formatMoneda(kpis.cajaReal)}
               detalle="Acumulado · contado + cuotas cobradas − egresos"
               icon={Wallet}
-              destacado
+              acento
               negativo={kpis.cajaReal < 0}
             />
             <KpiCard
               label="Ingresos"
               valor={formatMoneda(actual.ingresos)}
               icon={ArrowUpRight}
+              tono="ingreso"
               tendencia={tendencia(actual.ingresos, previo?.ingresos, true)}
               promedioDiario={actual.ingresos / dias}
             />
@@ -240,6 +241,7 @@ export default function DashboardPage() {
               label="Egresos operativos"
               valor={formatMoneda(actual.egresos)}
               icon={ArrowDownRight}
+              tono="egreso"
               tendencia={tendencia(actual.egresos, previo?.egresos, false)}
               promedioDiario={actual.egresos / dias}
             />
@@ -251,6 +253,7 @@ export default function DashboardPage() {
                 (actual.retiros > 0 ? ` · Retiros de socios ${formatMoneda(actual.retiros)} aparte` : '')
               }
               icon={Scale}
+              destacado
               negativo={actual.resultado < 0}
               tendencia={tendencia(actual.resultado, previo?.resultado, true)}
               promedioDiario={actual.resultado / dias}
@@ -319,8 +322,8 @@ export default function DashboardPage() {
                 { label: 'Tarjeta', detalle: 'Liquidaciones y cuotas cobradas', valor: kpis.saldos.tarjeta, icon: CreditCard },
               ].map(({ label, detalle, valor, icon: Icon }) => (
                 <div key={label} className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100">
-                    <Icon className="h-4 w-4 text-slate-600" aria-hidden />
+                  <span className="icono-caja h-9 w-9">
+                    <Icon className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-900">{label}</p>

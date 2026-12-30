@@ -16,7 +16,8 @@ function leerRegla(): ReglaReservas {
   }
 }
 
-const COLORES = { fondo: '#0f172a', impuestos: '#64748b', utilidad: '#0d9488' } as const;
+// Variables de tema: el fondo de reserva se ve en claro y en oscuro.
+const COLORES = { fondo: 'rgb(var(--slate-900))', impuestos: 'rgb(var(--slate-500))', utilidad: 'rgb(var(--teal-600))' } as const;
 
 interface ControlProps {
   label: string;

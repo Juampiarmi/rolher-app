@@ -179,7 +179,7 @@ export default function FlotaPage() {
       )}
 
       {cargando && !data ? (
-        <LoadingState texto="Cargando flota…" />
+        <LoadingState texto="Cargando flota…" forma="tarjetas" />
       ) : error ? (
         <ErrorState mensaje={error} onRetry={() => void recargar()} />
       ) : todos.length === 0 ? (

@@ -70,9 +70,9 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
         aria-controls={`${uid}-arqueo`}
-        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[#F3EEE7]/60"
+        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-gea-lino/60"
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3EEE7] text-[#2D2C2A] ring-1 ring-inset ring-[#D8CDBE]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gea-lino text-gea-grafito ring-1 ring-inset ring-gea-borde">
           <Scale className="h-5 w-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
@@ -154,18 +154,18 @@ export function ArqueoCaja({ efectivo, mes }: { efectivo: SaldoCanal; mes: strin
             </div>
           )}
 
-          <dl className="grid grid-cols-3 gap-2 rounded-xl bg-[#F3EEE7] p-3 text-sm ring-1 ring-inset ring-[#D8CDBE]">
+          <dl className="grid grid-cols-3 gap-2 rounded-xl bg-gea-lino p-3 text-sm ring-1 ring-inset ring-gea-borde">
             <div className="min-w-0">
               <dt className="text-xs text-stone-500">Registrado</dt>
-              <dd className="truncate font-semibold tabular-nums text-[#2D2C2A]">{formatMoneda(registrado)}</dd>
+              <dd className="truncate font-semibold tabular-nums text-gea-grafito">{formatMoneda(registrado)}</dd>
             </div>
             <div className="min-w-0">
               <dt className="text-xs text-stone-500">Contado</dt>
-              <dd className="truncate font-semibold tabular-nums text-[#2D2C2A]">{contadoNum === null ? '—' : formatMoneda(contadoNum)}</dd>
+              <dd className="truncate font-semibold tabular-nums text-gea-grafito">{contadoNum === null ? '—' : formatMoneda(contadoNum)}</dd>
             </div>
             <div className="min-w-0">
               <dt className="text-xs text-stone-500">Diferencia</dt>
-              <dd className="truncate font-semibold tabular-nums text-[#2D2C2A]">
+              <dd className="truncate font-semibold tabular-nums text-gea-grafito">
                 {res ? `${res.diferencia > 0 ? '+' : res.diferencia < 0 ? '−' : ''}${formatMoneda(Math.abs(res.diferencia))}` : '—'}
               </dd>
             </div>

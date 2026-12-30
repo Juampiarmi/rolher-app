@@ -21,12 +21,12 @@ export function SwitchPendiente({ value, onChange, disabled = false }: { value: 
       </span>
       <span
         aria-hidden
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${value ? 'bg-[#2D2C2A]' : 'bg-slate-300'}`}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${value ? 'bg-gea-grafito' : 'bg-slate-300'}`}
       >
         <span
           className={`absolute top-0.5 grid h-6 w-6 place-items-center rounded-full bg-white shadow transition-transform duration-200 ${value ? 'translate-x-[22px]' : 'translate-x-0.5'}`}
         >
-          {value && <span className="h-2 w-2 rounded-full bg-[#FF3385]" />}
+          {value && <span className="h-2 w-2 rounded-full bg-gea-rosa" />}
         </span>
       </span>
     </button>
@@ -53,7 +53,7 @@ export function NovedadCampos({
   const uid = useId();
   const restante = NOVEDAD_MAX - texto.length;
   return (
-    <div className="rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7]/60 p-3">
+    <div className="rounded-2xl border border-gea-borde bg-gea-lino/60 p-3">
       <label htmlFor={`${uid}-nov`} className="flex items-center gap-1.5 text-sm font-medium text-stone-700">
         <NotebookPen className="h-4 w-4 text-stone-500" aria-hidden />
         Novedad / observación del turno <span className="font-normal text-stone-500">(opcional)</span>
@@ -68,7 +68,7 @@ export function NovedadCampos({
         onChange={(e) => onTexto(e.target.value)}
         placeholder="Ej.: Se rompió la llave de la hab. 4 · Faltó cambio"
         aria-describedby={`${uid}-ayuda`}
-        className="mt-1.5 block min-h-[64px] w-full resize-y rounded-xl border border-[#D8CDBE] bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-stone-400 focus:border-[#2D2C2A] focus:outline-none focus:ring-2 focus:ring-[#2D2C2A]/10 disabled:bg-stone-100"
+        className="mt-1.5 block min-h-[64px] w-full resize-y rounded-xl border border-gea-borde bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-stone-400 focus:border-gea-grafito focus:outline-none focus:ring-2 focus:ring-gea-grafito/10 disabled:bg-stone-100"
       />
       <p id={`${uid}-ayuda`} className="mt-1 text-right text-xs tabular-nums text-stone-400">
         {aviso ? <span className="block text-left text-amber-800">{aviso}</span> : restante < 60 ? `${restante} caracteres` : ''}

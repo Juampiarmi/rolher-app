@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatMoneda } from '@/lib/format';
 
 /** Colores de GEA para los gráficos: grafito (efectivo / mejor día) y taupe cálido (digital / resto). */
-const GRAFITO = 'bg-[#2D2C2A]';
+const GRAFITO = 'bg-gea-grafito';
 const TAUPE = 'bg-[#C8B6A0]';
 
 const porcentaje = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
@@ -83,7 +83,7 @@ export function IngresosDiarios({ mes, diario }: { mes: string; diario: readonly
         onPointerLeave={() => setActivo(null)}
         onKeyDown={teclas}
         onBlur={() => setActivo(null)}
-        className="mt-2 flex h-16 touch-pan-y items-end gap-[2px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#2D2C2A]/20"
+        className="mt-2 flex h-16 touch-pan-y items-end gap-[2px] rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-gea-grafito/20"
       >
         {diario.map((v, i) => {
           const alto = v > 0 ? Math.max(6, (v / max) * 100) : 0;
@@ -92,7 +92,7 @@ export function IngresosDiarios({ mes, diario }: { mes: string; diario: readonly
             <span key={i} className="flex h-full min-w-0 flex-1 items-end">
               <span
                 className={`w-full rounded-t-[3px] transition-[height,background-color] duration-300 ${
-                  v <= 0 ? 'h-[2px] rounded-[1px] bg-stone-200' : resaltado ? GRAFITO : i === mejor ? 'bg-[#2D2C2A]/70' : TAUPE
+                  v <= 0 ? 'h-[2px] rounded-[1px] bg-stone-200' : resaltado ? GRAFITO : i === mejor ? 'bg-gea-grafito/70' : TAUPE
                 }`}
                 style={v > 0 ? { height: `${alto}%` } : undefined}
               />

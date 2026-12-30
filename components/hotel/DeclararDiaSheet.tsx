@@ -84,12 +84,12 @@ export function DeclararDiaSheet({
     <Sheet abierto={Boolean(fecha)} onClose={onClose} titulo="Declarar día completo" bloqueado={enviando}>
       {fecha && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-[#D8CDBE] bg-[#F3EEE7] p-4">
+          <div className="rounded-2xl border border-gea-borde bg-gea-lino p-4">
             <p className="text-sm font-medium first-letter:uppercase text-stone-600">{etiquetaDiaLarga(fecha)}</p>
             <dl className="mt-2 grid grid-cols-3 gap-2">
               <div className="min-w-0">
                 <dt className="text-xs text-stone-500">Movimientos</dt>
-                <dd className="font-semibold tabular-nums text-[#2D2C2A]">{seleccion.length}</dd>
+                <dd className="font-semibold tabular-nums text-gea-grafito">{seleccion.length}</dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-xs text-stone-500">Ingresos</dt>

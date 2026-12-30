@@ -94,18 +94,18 @@ function SaldoHero({ s, mes }: { s: SaldoPorCanal; mes: string }) {
   );
   return (
     <section aria-label={`Saldo de ${etiquetaMesLarga(mes)}`} className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-      <div className="relative col-span-2 min-w-0 overflow-hidden rounded-2xl bg-[#2D2C2A] p-4 text-white shadow-card lg:col-span-1">
-        <span className="absolute inset-x-0 top-0 h-1 bg-[#FF3385]" aria-hidden />
+      <div className="tarjeta-hero hero-gea relative col-span-2 min-w-0 overflow-hidden rounded-2xl border p-4 lg:col-span-1">
+        <span className="absolute inset-x-0 top-0 h-1 bg-gea-rosa" aria-hidden />
         {/* Brillo sutil: da profundidad sin competir con el monto. */}
-        <span className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden />
-        <span className="pointer-events-none absolute inset-x-0 top-1 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" aria-hidden />
-        <p className="flex items-center gap-1.5 text-sm font-medium text-stone-300">
+        <span className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[#ffffff1a] blur-2xl" aria-hidden />
+        <span className="pointer-events-none absolute inset-x-0 top-1 h-px bg-gradient-to-r from-transparent via-[#ffffff40] to-transparent" aria-hidden />
+        <p className="flex items-center gap-1.5 text-sm font-medium text-[color:var(--hero-suave)]">
           <Wallet className="h-4 w-4" aria-hidden /> Saldo total · <span className="first-letter:uppercase">{etiquetaMesLarga(mes)}</span>
         </p>
-        <p className={`mt-1 truncate text-3xl font-semibold tracking-tight tabular-nums ${s.total < 0 ? 'text-rose-300' : 'text-white'}`}>
+        <p className={`mt-1 truncate text-3xl font-semibold tracking-tight tabular-nums ${s.total < 0 ? 'text-[color:var(--hero-negativo)]' : 'text-[color:var(--hero-tinta)]'}`}>
           {formatMoneda(s.total)}
         </p>
-        <p className="mt-1 text-xs tabular-nums text-stone-400">
+        <p className="mt-1 text-xs tabular-nums text-[color:var(--hero-tenue)]">
           Efectivo {formatMoneda(s.efectivo.saldo)} + digital {formatMoneda(s.digital.saldo)}
         </p>
       </div>
@@ -208,7 +208,7 @@ function ResumenMensual({ r, mes, diario }: { r: ResumenMes; mes: string; diario
                     <span className="shrink-0 text-right font-medium tabular-nums text-slate-900">{formatMoneda(x.ingresos)}</span>
                     <span className="w-9 shrink-0 text-right text-xs tabular-nums text-slate-500">{pct(x.ingresos, r.ingresos)}</span>
                   </div>
-                  <Barra valor={x.ingresos} total={r.ingresos} tono="bg-[#2D2C2A]/70" />
+                  <Barra valor={x.ingresos} total={r.ingresos} tono="bg-gea-grafito/70" />
                 </li>
               ))}
             </ul>
@@ -238,7 +238,7 @@ function ResumenMensual({ r, mes, diario }: { r: ResumenMes; mes: string; diario
             <p className="text-sm text-slate-500">Sin gastos operativos en el mes.</p>
           )}
           {totalRetiros > 0 && (
-            <div className="mt-4 rounded-xl border border-[#D8CDBE]/80 bg-[#F3EEE7]/70 px-3.5 py-3">
+            <div className="mt-4 rounded-xl border border-gea-borde/80 bg-gea-lino/70 px-3.5 py-3">
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium text-stone-800">Retiro de socio</span>
                 <span className="shrink-0 font-semibold tabular-nums text-stone-800">{formatMoneda(totalRetiros)}</span>
@@ -601,7 +601,7 @@ export function CajaInterna() {
                     ? 'bg-emerald-700 text-white shadow-sm'
                     : v === 'EGRESO'
                       ? 'bg-orange-700 text-white shadow-sm'
-                      : 'bg-[#2D2C2A] text-white shadow-sm'
+                      : 'bg-gea-grafito text-white shadow-sm'
                   : 'text-slate-600 hover:bg-white/70'
               }`}
             >
@@ -622,13 +622,13 @@ export function CajaInterna() {
             aria-label="Buscar en la caja interna"
             enterKeyHint="search"
             autoComplete="off"
-            className="h-11 w-full rounded-full border border-[#D8CDBE] bg-white/80 pl-10 pr-11 text-base text-slate-900 shadow-sm backdrop-blur placeholder:text-sm placeholder:text-stone-400 focus:border-[#2D2C2A] focus:outline-none focus:ring-2 focus:ring-[#2D2C2A]/10 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-full border border-gea-borde bg-white/80 pl-10 pr-11 text-base text-slate-900 shadow-sm backdrop-blur placeholder:text-sm placeholder:text-stone-400 focus:border-gea-grafito focus:outline-none focus:ring-2 focus:ring-gea-grafito/10 [&::-webkit-search-cancel-button]:hidden"
           />
           {buscando && (
             <button
               type="button"
               onClick={() => setBusqueda('')}
-              className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-stone-500 hover:text-[#2D2C2A]"
+              className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-stone-500 hover:text-gea-grafito"
               aria-label="Borrar búsqueda"
             >
               <X className="h-4 w-4" aria-hidden />
@@ -638,8 +638,8 @@ export function CajaInterna() {
       </div>
       {buscando && (
         <p className="-mt-2 flex flex-wrap items-center gap-2" role="status">
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#2D2C2A] px-3 text-xs font-semibold tabular-nums text-white">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#FF3385]" aria-hidden />
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gea-grafito px-3 text-xs font-semibold tabular-nums text-white">
+            <span className="h-1.5 w-1.5 rounded-full bg-gea-rosa" aria-hidden />
             {visibles.length} {visibles.length === 1 ? 'resultado' : 'resultados'} · {subtotal.monto < 0 ? '−' : ''}
             {formatMoneda(Math.abs(subtotal.monto))}
           </span>
@@ -703,7 +703,7 @@ export function CajaInterna() {
       </div>
 
       {cargando && !data ? (
-        <LoadingState texto="Cargando caja interna…" />
+        <LoadingState texto="Cargando caja interna…" forma="gea" />
       ) : error ? (
         <ErrorState mensaje={error} onRetry={() => void recargar()} />
       ) : dias.length === 0 ? (
@@ -765,7 +765,7 @@ export function CajaInterna() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="min-w-0 break-words text-sm font-semibold first-letter:uppercase text-slate-900">{etiquetaDiaLarga(fecha)}</span>
-                          {fecha === hoy && <span className="shrink-0 rounded-full bg-[#2D2C2A] px-2 py-0.5 text-[11px] font-semibold text-white">Hoy</span>}
+                          {fecha === hoy && <span className="shrink-0 rounded-full bg-gea-grafito px-2 py-0.5 text-[11px] font-semibold text-white">Hoy</span>}
                           {diasSinCierres.has(fecha) && (
                             <span className="shrink-0 rounded-full bg-stone-100/90 px-2 py-0.5 text-[11px] font-medium text-stone-600 ring-1 ring-inset ring-stone-200">
                               Sin cierres
@@ -831,7 +831,7 @@ export function CajaInterna() {
                             <button
                               type="button"
                               onClick={() => setNotaDe({ fecha: b.filas[0]!.fecha, turno: b.turno, recepcionista: b.recepcionista })}
-                              className="-my-1 grid h-11 w-11 place-items-center rounded-xl text-stone-400 transition hover:bg-white hover:text-[#2D2C2A]"
+                              className="-my-1 grid h-11 w-11 place-items-center rounded-xl text-stone-400 transition hover:bg-white hover:text-gea-grafito"
                               aria-label={`Agregar novedad al turno ${TURNO_RECEPCION_LABEL[b.turno].toLowerCase()}`}
                               title="Agregar novedad"
                             >
@@ -848,7 +848,7 @@ export function CajaInterna() {
                         {b.filas.map((m) => (
                           <li
                             key={m.id}
-                            className={`border-l-4 px-3.5 py-3 ${m.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-[#D8CDBE]'} ${destellos.has(m.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
+                            className={`border-l-4 px-3.5 py-3 ${m.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-gea-borde'} ${destellos.has(m.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
@@ -876,7 +876,7 @@ export function CajaInterna() {
                           <button
                             type="button"
                             onClick={() => setNotaDe({ fecha: nota.fecha, turno: nota.turno_recepcion, recepcionista: b.recepcionista })}
-                            className="flex min-h-[44px] w-full items-start gap-2 border-t border-slate-100 bg-[#F3EEE7]/40 px-3.5 py-2.5 text-left transition hover:bg-[#F3EEE7]"
+                            className="flex min-h-[44px] w-full items-start gap-2 border-t border-slate-100 bg-gea-lino/40 px-3.5 py-2.5 text-left transition hover:bg-gea-lino"
                             aria-label={`Novedad del turno: ${nota.texto}${activa ? ' (pendiente)' : ''}. Tocá para editar.`}
                           >
                             <NotebookPen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden />
@@ -884,8 +884,8 @@ export function CajaInterna() {
                               {nota.texto}
                             </span>
                             {activa ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FF3385]/10 px-2 py-0.5 text-[11px] font-semibold text-[#B0124F] ring-1 ring-inset ring-[#FF3385]/30">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF3385]" aria-hidden /> Pendiente
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gea-rosa/10 px-2 py-0.5 text-[11px] font-semibold text-gea-rosa-texto ring-1 ring-inset ring-gea-rosa/30">
+                                <span className="h-1.5 w-1.5 rounded-full bg-gea-rosa" aria-hidden /> Pendiente
                               </span>
                             ) : nota.resuelta_at ? (
                               <span className="shrink-0 text-[11px] font-medium text-stone-400">Resuelta ✓</span>
@@ -897,7 +897,7 @@ export function CajaInterna() {
                   ) : (
                     <li
                       key={b.clave}
-                      className={`border-l-4 p-3.5 ${GEA_VIDRIO_BASE} ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/70' : 'border-l-[#D8CDBE] bg-white/80'} ${destellos.has(b.mov.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
+                      className={`border-l-4 p-3.5 ${GEA_VIDRIO_BASE} ${b.mov.estado === 'DECLARADO' ? 'border-l-emerald-500 bg-emerald-50/70' : 'border-l-gea-borde bg-white/80'} ${destellos.has(b.mov.id) ? 'animate-[gea-destello_1.6s_ease-out]' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -976,7 +976,7 @@ export function CajaInterna() {
       <button
         type="button"
         onClick={() => setForm({ abierto: true, editar: null })}
-        className="fixed right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-[#2D2C2A] text-white shadow-lg ring-4 ring-white/70 transition active:scale-95 sm:hidden"
+        className="fixed right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-gea-grafito text-white shadow-lg ring-4 ring-white/70 transition active:scale-95 sm:hidden"
         style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
         aria-label="Cargar en la caja interna"
       >

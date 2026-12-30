@@ -11,6 +11,8 @@ import { Marca } from '@/components/Marca';
 import { Guia } from '@/components/guia/Guia';
 import { GeaIcono, GeaMarca } from '@/components/hotel/GeaMarca';
 import { useAccesoHotel } from '@/lib/useAccesoHotel';
+import { TemaToggle } from '@/components/TemaToggle';
+import { colorBarra, leerTema } from '@/lib/tema';
 
 type IconoNav = ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -37,6 +39,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const accesoHotel = useAccesoHotel(!enLogin);
   const nav = accesoHotel ? [...NAV, NAV_HOTEL] : NAV;
   const enHotel = pathname.startsWith(RUTA_HOTEL);
+
+  // RolHer y GEA comparten tema; cambian tipografía, fondo y color de barra según la sección.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-app', enHotel ? 'gea' : 'rolher');
+    const c = colorBarra(leerTema(), enHotel);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', c));
+  }, [enHotel]);
 
   useEffect(() => {
     const sb = getSupabase();
@@ -81,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={href}
                     aria-current={on ? 'page' : undefined}
                     title={label}
-                    className={`flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                    className={`flex h-11 min-w-[44px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition duration-150 active:scale-[0.97] ${
                       on ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-900/5'
                     }`}
                   >
@@ -92,13 +101,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
+            <TemaToggle gea={enHotel} />
             <button
               type="button"
               onClick={() => setGuia(true)}
-              className="flex h-11 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white/70 px-2.5 text-sm font-semibold sm:px-3 text-slate-700 transition hover:bg-white"
+              title="Guía de uso"
+              className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200/80 bg-white/70 px-2.5 text-sm font-semibold text-slate-700 transition duration-150 hover:bg-white active:scale-[0.97] sm:px-3"
             >
               <BookOpen className="h-4 w-4" aria-hidden />
-              Guía
+              {/* En celulares angostos queda solo el ícono: entra el selector de tema sin pisar la marca. */}
+              <span className="sr-only min-[400px]:not-sr-only">Guía</span>
             </button>
             <button
               type="button"
@@ -131,13 +143,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   href={href}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 font-medium ${
+                  className={`flex h-16 flex-col items-center justify-center gap-0.5 font-medium transition-colors duration-150 active:scale-[0.97] ${
                     nav.length > 5 ? 'text-[10px] tracking-tight' : 'text-[11px]'
                   } ${
                     on ? 'text-slate-900' : 'text-slate-400'
                   }`}
                 >
-                  <Icon className="h-5 w-5" strokeWidth={on ? 2.4 : 2} aria-hidden />
+                  <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-200 ${on ? 'bg-slate-900/[0.07]' : ''}`}>
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </span>
                   {label}
                 </Link>
               </li>

@@ -2,7 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, Banknote, CalendarDays, ChevronRight, Penc
 import { UnidadBadge } from '@/components/UnidadBadge';
 import { formatFecha, formatMoneda } from '@/lib/format';
 import { MEDIO_PAGO_LABEL, type MedioPago, type Movimiento } from '@/lib/types';
-import { mostrarPatente } from '@/lib/validation';
+import { PatenteMercosur } from '@/components/PatenteMercosur';
 
 const ICONO_MEDIO: Record<MedioPago, LucideIcon> = {
   EFECTIVO: Banknote,
@@ -53,9 +53,7 @@ export function MovimientoItem({
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
           <UnidadBadge unidad={m.unidad} sede={m.sede} />
           {patente && (
-            <span className="inline-flex h-6 items-center rounded-md border border-slate-300 bg-white px-1.5 font-mono text-[11px] font-bold tracking-wider text-slate-800">
-              {mostrarPatente(patente)}
-            </span>
+            <PatenteMercosur patente={patente} tamano="sm" />
           )}
           <span className="inline-flex items-center gap-1">
             <IconoMedio className="h-3.5 w-3.5" aria-hidden />
